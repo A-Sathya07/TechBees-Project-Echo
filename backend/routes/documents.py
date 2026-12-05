@@ -9,7 +9,7 @@ documents_bp = Blueprint("documents", __name__)
 
 ALLOWED_EXTENSIONS = {"pdf"}
 
-# MUST add "OPTIONS" to methods to allow custom headers like 'user_id'
+
 @documents_bp.route("/api/documents/upload", methods=["POST", "OPTIONS"])
 def upload():
     # 1. Handle CORS Preflight
@@ -51,7 +51,8 @@ def upload():
             if not pages:
                 return jsonify({"error": f"No readable text found in {filename}"}), 400
 
-            extracted_text = " ".join(pages)
+            # Extract the actual string from each page dictionary
+            extracted_text = " ".join([page["text"] for page in pages])
 
             # Call the Supabase upload function
             upload_result = upload_document(

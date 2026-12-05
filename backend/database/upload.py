@@ -5,7 +5,6 @@ from datetime import datetime
 
 def upload_document(file_bytes, user_id, filename, content_type, extracted_text):
     try:
-        # --- 1. Cross-check if user exists ---
         if not user_id:
             return {"status": "error", "message": "User ID is required"}
 
@@ -14,23 +13,21 @@ def upload_document(file_bytes, user_id, filename, content_type, extracted_text)
         if not user_check.data:
             return {"status": "error", "message": "Unauthorized: User does not exist"}
 
-        # Extract tenant_id from the verified user
         tenant_id = user_check.data[0]["tenant_id"]
 
-        # --- 2. Upload to Supabase Storage ---
         unique_id = int(time.time())
-        # No safe_user folder, just straight to the unique file name
-        storage_path = f"documents/{unique_id}_{filename}" 
+        storage_path = f"{unique_id}_{filename}" 
 
-        supabase.storage.from_("documents").upload(
+        # FIX: Change "documents" to "Documents" (capital D) here
+        supabase.storage.from_("Documents").upload(
             path=storage_path,
             file=file_bytes,
             file_options={"content-type": content_type}
         )
         
-        file_url = supabase.storage.from_("documents").get_public_url(storage_path)
+        # FIX: Change "documents" to "Documents" here as well
+        file_url = supabase.storage.from_("Documents").get_public_url(storage_path)
 
-        # --- 3. Insert Metadata into the SQL Database ---
         document_record = {
             "tenant_id": tenant_id,
             "uploaded_by": user_id, 

@@ -12,18 +12,134 @@ const INITIAL_ROWS = [
   { id: 'row-one', items: ['notifications', 'tasks'] },
   { id: 'row-two', items: ['github', 'deadlines'] },
   { id: 'row-three', items: ['forgotten', 'knowledge'] },
+  { id: 'row-four', items: ['gmail'] },
+  { id: 'row-five', items: ['drive'] },
+  { id: 'row-six', items: ['messages', 'team-calendar'] },
+  { id: 'row-seven', items: ['files'] },
 ];
 
 const MODULES = [
-  { id: 'notifications', title: 'Notifications', badge: 'N', height: 380, weight: 420 },
-  { id: 'tasks', title: 'Task board', badge: 'T', height: 232, weight: 764 },
-  { id: 'github', title: 'GitHub activity', badge: 'GH', height: 248, weight: 764 },
-  { id: 'deadlines', title: 'Upcoming deadlines', badge: 'D', height: 380, weight: 420 },
-  { id: 'forgotten', title: 'Forgotten knowledge', badge: 'AI', height: 198, weight: 592 },
-  { id: 'knowledge', title: 'Knowledge activity', badge: 'K', height: 380, weight: 592 },
-  { id: 'team-calendar', title: 'Team calendar', badge: 'C', height: 320, weight: 592 },
-  { id: 'messages', title: 'Messages', badge: 'M', height: 320, weight: 592 },
-  { id: 'files', title: 'Team files', badge: 'F', height: 320, weight: 592 },
+  { id: 'notifications', title: 'Notifications', badge: 'N', height: 380, defaultWidth: 36, weight: 420 },
+  { id: 'tasks', title: 'Task board', badge: 'T', height: 232, defaultWidth: 64, weight: 764 },
+  { id: 'github', title: 'GitHub activity', badge: 'GH', height: 248, defaultWidth: 64, weight: 764 },
+  { id: 'deadlines', title: 'Upcoming deadlines', badge: 'D', height: 380, defaultWidth: 36, weight: 420 },
+  { id: 'forgotten', title: 'Forgotten knowledge', badge: 'AI', height: 198, defaultWidth: 50, weight: 592 },
+  { id: 'knowledge', title: 'Knowledge activity', badge: 'K', height: 380, defaultWidth: 50, weight: 592 },
+  { id: 'team-calendar', title: 'Team calendar', badge: 'C', height: 320, defaultWidth: 50, weight: 592 },
+  { id: 'messages', title: 'Messages', badge: 'M', height: 320, defaultWidth: 50, weight: 592 },
+  { id: 'files', title: 'Team files', badge: 'F', height: 320, defaultWidth: 50, weight: 592 },
+  { id: 'gmail', title: 'Gmail', badge: 'G', height: 400, defaultWidth: 100, weight: 1184 },
+  { id: 'drive', title: 'Google Drive', badge: 'GD', height: 400, defaultWidth: 100, weight: 1184 },
+];
+
+const GMAIL_MESSAGES = [
+  {
+    id: 'gmail-1',
+    sender: 'Mira Lee',
+    initials: 'ML',
+    subject: 'SSO setup checklist for the customer pilot',
+    snippet: 'The updated admin flow and rollout notes are ready for the pilot team.',
+    time: '2 days ago',
+    timestamp: '2026-12-03T10:10:00',
+    date: '2026-12-03',
+    relevance: 0.98,
+  },
+  {
+    id: 'gmail-2',
+    sender: 'Jon Bell',
+    initials: 'JB',
+    subject: 'Customer pilot: onboarding blockers',
+    snippet: 'Sharing the issues that came up in the latest customer walkthrough.',
+    time: 'Yesterday',
+    timestamp: '2026-12-04T15:35:00',
+    date: '2026-12-04',
+    relevance: 0.93,
+  },
+  {
+    id: 'gmail-3',
+    sender: 'Ava Morgan',
+    initials: 'AM',
+    subject: 'Re: Q1 customer research',
+    snippet: 'I added the interview summaries and highlighted the launch findings.',
+    time: '9:12 AM',
+    timestamp: '2026-12-05T09:12:00',
+    date: '2026-12-05',
+    relevance: 0.82,
+  },
+  {
+    id: 'gmail-4',
+    sender: 'Product Weekly',
+    initials: 'PW',
+    subject: 'Your weekly product roundup',
+    snippet: 'This week’s product, design, and startup news in one email.',
+    time: '8 min ago',
+    timestamp: '2026-12-05T14:30:00',
+    date: '2026-12-05',
+    relevance: 0.28,
+  },
+];
+
+const DRIVE_FILES = [
+  {
+    id: 'drive-1',
+    name: 'Product launch brief.docx',
+    kind: 'DOC',
+    owner: 'Mira Lee',
+    detail: 'Launch goals, owners, and final review notes',
+    viewed: '3 min ago',
+    timestamp: '2026-12-05T14:25:00',
+    date: '2026-12-05',
+    views: 18,
+    relevance: 0.97,
+  },
+  {
+    id: 'drive-2',
+    name: 'Customer research synthesis.pdf',
+    kind: 'PDF',
+    owner: 'Ava Morgan',
+    detail: 'Interview themes and customer feedback',
+    viewed: '1 hour ago',
+    timestamp: '2026-12-05T13:30:00',
+    date: '2026-12-05',
+    views: 14,
+    relevance: 0.94,
+  },
+  {
+    id: 'drive-3',
+    name: 'Pilot onboarding checklist.xlsx',
+    kind: 'XLS',
+    owner: 'Jon Bell',
+    detail: 'Customer setup steps and launch readiness',
+    viewed: 'Yesterday',
+    timestamp: '2026-12-04T15:35:00',
+    date: '2026-12-04',
+    views: 11,
+    relevance: 0.9,
+  },
+  {
+    id: 'drive-4',
+    name: 'Brand system.fig',
+    kind: 'FIG',
+    owner: 'Sam Patel',
+    detail: 'Current interface colors and component library',
+    viewed: '2 days ago',
+    timestamp: '2026-12-03T10:10:00',
+    date: '2026-12-03',
+    views: 5,
+    relevance: 0.62,
+  },
+  {
+    id: 'drive-5',
+    name: 'Archive: old campaign.pdf',
+    kind: 'PDF',
+    owner: 'Mira Lee',
+    detail: 'Previous campaign references',
+    viewed: '1 week ago',
+    timestamp: '2026-11-28T09:00:00',
+    date: '2026-11-28',
+    views: 1,
+    relevance: 0.18,
+  },
 ];
 
 const TASKS = [
@@ -53,13 +169,41 @@ const ACTIVITY = [
 ];
 
 const NAV_ITEMS = [
-  { id: 'Dashboard', letter: 'D', target: 'dashboard-top' },
-  { id: 'Knowledge', letter: 'K', target: 'knowledge' },
-  { id: 'Messages', letter: 'M', target: 'messages' },
-  { id: 'Projects', letter: 'P', target: 'tasks' },
-  { id: 'Tasks', letter: 'T', target: 'tasks' },
-  { id: 'Files', letter: 'F', target: 'files' },
+  { id: 'Dashboard', letter: 'D' },
+  { id: 'Team', letter: 'M' },
+  { id: 'Team Files', letter: 'F' },
+  { id: 'Tasks', letter: 'T' },
+  { id: 'Activity', letter: 'A' },
 ];
+
+const PAGE_MODULES = {
+  Team: ['messages', 'team-calendar', 'gmail'],
+  'Team Files': ['files', 'drive'],
+  Tasks: ['tasks', 'deadlines'],
+  Activity: ['notifications', 'github', 'forgotten', 'knowledge'],
+};
+
+const MODULE_PAGES = {
+  messages: 'Team',
+  'team-calendar': 'Team',
+  gmail: 'Team',
+  files: 'Team Files',
+  drive: 'Team Files',
+  tasks: 'Tasks',
+  deadlines: 'Tasks',
+  notifications: 'Activity',
+  github: 'Activity',
+  forgotten: 'Activity',
+  knowledge: 'Activity',
+};
+
+const PAGE_COPY = {
+  Dashboard: ['Good morning', 'Your team’s work, knowledge, and next steps in one place.'],
+  Team: ['Team', 'Conversations, shared dates, and team email in one place.'],
+  'Team Files': ['Team files', 'Find the files your team shares and uses most.'],
+  Tasks: ['Tasks', 'Keep work, owners, and upcoming deadlines together.'],
+  Activity: ['Activity', 'See what changed across your team and projects.'],
+};
 
 function moduleDescription(id) {
   const descriptions = {
@@ -72,8 +216,39 @@ function moduleDescription(id) {
     'team-calendar': 'A shared view of your team’s key dates.',
     messages: 'Personal and group conversations in one place.',
     files: 'Files recently added to your workspace.',
+    gmail: 'Recent email with relevance-first suggestions.',
+    drive: 'Recently viewed and frequently used files.',
   };
   return descriptions[id] || 'A helpful view for your workspace.';
+}
+
+function arrangeModuleRows(sourceRows, sizes) {
+  const seen = new Set();
+  const moduleIds = sourceRows.flatMap((row) => row.items).filter((id) => {
+    if (seen.has(id) || !MODULES.some((module) => module.id === id)) return false;
+    seen.add(id);
+    return true;
+  });
+  const arranged = [];
+  let currentItems = [];
+  let currentWidth = 0;
+  moduleIds.forEach((id) => {
+    const details = MODULES.find((module) => module.id === id);
+    const width = sizes[id]?.width ?? details?.defaultWidth ?? 50;
+    if (currentItems.length && currentWidth + width > 100) {
+      arranged.push(currentItems);
+      currentItems = [];
+      currentWidth = 0;
+    }
+    currentItems.push(id);
+    currentWidth += width;
+  });
+  if (currentItems.length) arranged.push(currentItems);
+  return arranged.map((items, index) => ({ id: 'layout-row-' + index, items }));
+}
+
+function getModuleWidth(id, sizes) {
+  return sizes[id]?.width ?? MODULES.find((module) => module.id === id)?.defaultWidth ?? 50;
 }
 
 function formatFileSize(bytes) {
@@ -116,11 +291,12 @@ function CalendarGrid({ compact = false, selectedDate, onSelect }) {
   );
 }
 
-function Sidebar({ expanded, pinned, setPinned, setHovered, activeNav, setActiveNav }) {
+function Sidebar({ expanded, pinned, setPinned, setHovered, activeNav, setActiveNav, userName }) {
   const chooseNav = (item) => {
     setActiveNav(item.id);
-    document.getElementById(item.target)?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
+  const initials = userName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
   return (
     <aside className={'workspace-sidebar' + (expanded ? ' is-expanded' : '')}>
       <div className="sidebar-top">
@@ -137,9 +313,9 @@ function Sidebar({ expanded, pinned, setPinned, setHovered, activeNav, setActive
             title={pinned ? 'Click to unpin navigation' : 'Hover to expand · click to keep open'}
             type="button"
           >
-            <span className="sidebar-logo">e</span>
+            <span className="sidebar-logo">C</span>
           </button>
-          <span aria-hidden={!expanded} className="sidebar-wordmark">Echo</span>
+          <span aria-hidden={!expanded} className="sidebar-wordmark">CAMO</span>
         </div>
         <nav aria-label="Main navigation" className="sidebar-nav">
           {NAV_ITEMS.map((item) => (
@@ -157,18 +333,19 @@ function Sidebar({ expanded, pinned, setPinned, setHovered, activeNav, setActive
           ))}
         </nav>
       </div>
-      <button className="sidebar-profile" onClick={() => setPinned(true)} title="Ava Morgan · Acme Studio" type="button">
-        <span className="sidebar-avatar">AM</span>
-        <span className="sidebar-profile-copy"><strong>Ava Morgan</strong><small>Acme Studio</small></span>
+      <button className="sidebar-profile" onClick={() => setPinned(true)} title={userName + ' · Team workspace'} type="button">
+        <span className="sidebar-avatar">{initials}</span>
+        <span className="sidebar-profile-copy"><strong>{userName}</strong><small>Team workspace</small></span>
       </button>
     </aside>
   );
 }
 
-function TopBar({ openNotifications, setOpenNotifications }) {
+function TopBar({ openNotifications, setOpenNotifications, userName, onSignOut }) {
+  const initials = userName.split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase();
   return (
     <header className="workspace-topbar">
-      <div className="topbar-brand"><span className="topbar-logo">e</span><strong>Echo</strong></div>
+      <div className="topbar-brand"><span className="topbar-logo">C</span><strong>CAMO</strong></div>
       <div className="topbar-actions">
         <div className="topbar-notification-anchor">
           <button
@@ -191,48 +368,62 @@ function TopBar({ openNotifications, setOpenNotifications }) {
             </div>
           )}
         </div>
-        <button className="topbar-avatar" onClick={() => setOpenNotifications(!openNotifications)} type="button">AM</button>
-        <div className="topbar-user"><strong>Ava Morgan</strong><small>Acme Studio</small></div>
+        <span aria-label={userName} className="topbar-avatar" title={userName}>{initials}</span>
+        <div className="topbar-user"><strong>{userName}</strong><small>Team workspace</small></div>
+        <button className="topbar-signout" onClick={onSignOut} type="button">Sign out</button>
       </div>
     </header>
   );
 }
 
-function WidgetFrame({ id, details, size, popover, setPopover, setSize, onRemove, onDragStart, onDragEnd, onDrop, children }) {
+function WidgetFrame({ id, details, size, zoom, popover, setPopover, setSize, setZoom, onOpenPage, pageLabel, onRemove, onDragStart, onDragEnd, onDrop, children }) {
   const currentPopover = popover?.id === id ? popover.type : null;
-  let flexValue = details.weight + ' 1 0px';
-  let cardHeight = details.height;
-  if (size === 'wide') flexValue = '1 1 100%';
-  if (size === 'small') {
-    flexValue = '0 0 28%';
-    cardHeight = Math.max(176, Math.round(details.height * 0.78));
-  }
-  if (size === 'wide') cardHeight = Math.round(details.height * 1.12);
+  const width = size.width ?? details.defaultWidth ?? 50;
+  const height = size.height ?? details.height;
+  const widthBasis = 'calc(' + width + '% - ' + (16 * (1 - width / 100)) + 'px)';
+  const [resizeOrigin, setResizeOrigin] = useState(null);
+  const beginResize = (event, horizontalFactor, verticalFactor) => {
+    event.preventDefault();
+    event.stopPropagation();
+    const row = event.currentTarget.closest('.module-row');
+    const rowRect = row?.getBoundingClientRect();
+    const scale = row && row.offsetWidth ? (rowRect?.width || row.offsetWidth) / row.offsetWidth : 1;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    setResizeOrigin({ pointerId: event.pointerId, x: event.clientX, y: event.clientY, width, height, rowWidth: rowRect?.width || 1200, scale, horizontalFactor, verticalFactor });
+  };
+  const resizeMove = (event) => {
+    if (!resizeOrigin || resizeOrigin.pointerId !== event.pointerId) return;
+    event.preventDefault();
+    const nextWidth = Math.max(20, Math.min(100, resizeOrigin.width + (event.clientX - resizeOrigin.x) * resizeOrigin.horizontalFactor / resizeOrigin.rowWidth * 100));
+    const nextHeight = Math.max(180, Math.min(860, resizeOrigin.height + (event.clientY - resizeOrigin.y) * resizeOrigin.verticalFactor / resizeOrigin.scale));
+    setSize(id, { width: Math.round(nextWidth), height: Math.round(nextHeight / 2) * 2 });
+  };
   const handleDrop = (event) => {
     event.preventDefault();
+    event.stopPropagation();
     const bounds = event.currentTarget.getBoundingClientRect();
     onDrop(id, event.clientX > bounds.left + bounds.width / 2);
   };
   return (
-    <section className={'widget-card widget-card--' + id + ' widget-card--size-' + size} data-module={id} id={id} onDragOver={(event) => event.preventDefault()} onDrop={handleDrop} style={{ flex: flexValue, height: cardHeight + 'px' }}>
+    <section className={'widget-card widget-card--' + id + (resizeOrigin ? ' is-resizing' : '')} data-module={id} id={id} onDragOver={(event) => event.preventDefault()} onDrop={handleDrop} style={{ flex: '0 0 ' + widthBasis, height: height + 'px' }}>
       <header className="widget-header">
         <button aria-label={'Drag ' + details.title} className="widget-grip" draggable="true" onDragEnd={onDragEnd} onDragStart={(event) => onDragStart(event, id)} title="Drag to move" type="button">
           <img alt="" src={id === 'knowledge' ? knowledgeGripDots : gripDots} />
         </button>
         <span className="widget-badge">{details.badge}</span>
-        <h2>{details.title}</h2>
+        {onOpenPage ? <button className="widget-title-link" onClick={onOpenPage} title={'Open ' + pageLabel + ' page'} type="button"><span>{details.title}</span><span aria-hidden="true" className="widget-open-page-icon">↗</span></button> : <h2>{details.title}</h2>}
         <div className="widget-header-actions">
-          <button aria-expanded={currentPopover === 'size'} className="widget-size-button" onClick={(event) => { event.stopPropagation(); setPopover(currentPopover === 'size' ? null : { id, type: 'size' }); }} type="button">Size <ChevronDown size={11} /></button>
+          <button aria-expanded={currentPopover === 'size'} className="widget-size-button" onClick={(event) => { event.stopPropagation(); setPopover(currentPopover === 'size' ? null : { id, type: 'size' }); }} type="button">Customize <ChevronDown size={11} /></button>
           <button aria-label={'More options for ' + details.title} aria-expanded={currentPopover === 'menu'} className="widget-more-button" onClick={(event) => { event.stopPropagation(); setPopover(currentPopover === 'menu' ? null : { id, type: 'menu' }); }} type="button"><Ellipsis size={18} /></button>
         </div>
       </header>
-      <div className="widget-content">{children}</div>
+      <div className="widget-content" style={{ transform: 'scale(' + zoom / 100 + ')' }}>{children}</div>
       {currentPopover === 'size' && (
         <div className="widget-popover size-popover" onClick={(event) => event.stopPropagation()}>
-          <small>Module size</small>
-          {[['small', 'Compact'], ['standard', 'Standard'], ['wide', 'Wide']].map(([value, label]) => (
-            <button className={size === value ? 'is-current' : ''} key={value} onClick={() => setSize(id, value)} type="button"><span>{label}</span>{size === value && <Check size={14} />}</button>
-          ))}
+          <small>Module size and zoom</small>
+          <label className="size-control"><span>Width <strong>{width}%</strong></span><input aria-label={'Width of ' + details.title} max="100" min="20" onChange={(event) => setSize(id, { width: Number(event.target.value) })} type="range" value={width} /></label>
+          <label className="size-control"><span>Height <strong>{height}px</strong></span><input aria-label={'Height of ' + details.title} max="860" min="180" onChange={(event) => setSize(id, { height: Number(event.target.value) })} step="2" type="range" value={height} /></label>
+          <label className="size-control"><span>Zoom <strong>{zoom}%</strong></span><input aria-label={'Zoom of ' + details.title} max="100" min="10" onChange={(event) => setZoom(id, Number(event.target.value))} type="range" value={zoom} /></label>
         </div>
       )}
       {currentPopover === 'menu' && (
@@ -240,6 +431,24 @@ function WidgetFrame({ id, details, size, popover, setPopover, setSize, onRemove
           <button className="danger-action" onClick={() => onRemove(id)} type="button"><Trash2 size={14} /> Remove module</button>
         </div>
       )}
+      {[
+        ['top-left', -1, -1],
+        ['top-right', 1, -1],
+        ['bottom-left', -1, 1],
+        ['bottom-right', 1, 1],
+      ].map(([corner, horizontalFactor, verticalFactor]) => (
+        <button
+          aria-label={'Drag to resize ' + details.title + ' from ' + corner.replace('-', ' ')}
+          className={'widget-resize-handle widget-resize-handle--' + corner}
+          key={corner}
+          onPointerCancel={() => setResizeOrigin(null)}
+          onPointerDown={(event) => beginResize(event, horizontalFactor, verticalFactor)}
+          onPointerMove={resizeMove}
+          onPointerUp={() => setResizeOrigin(null)}
+          title="Drag to resize"
+          type="button"
+        />
+      ))}
     </section>
   );
 }
@@ -327,7 +536,7 @@ function DeadlinesContent({ selectedDate }) {
 function ForgottenContent() {
   return (
     <div className="forgotten-insight">
-      <span className="insight-eyebrow">Echo found a useful connection</span>
+      <span className="insight-eyebrow">CAMO found a useful connection</span>
       <strong>A similar SSO issue was solved last March</strong>
       <p>The Platform team reduced setup questions with an admin checklist.<br />It may help with this week’s customer escalation.</p>
       <div className="insight-sources"><span>Platform notes · Mar 14</span><span>3 related cases</span></div>
@@ -371,6 +580,112 @@ function MessagesContent() {
   );
 }
 
+function GmailContent({ selectedDate, onConnect }) {
+  const [query, setQuery] = useState('');
+  const [sortMode, setSortMode] = useState('relevance');
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const messages = GMAIL_MESSAGES
+    .filter((message) => !selectedDate || message.date === selectedDate)
+    .filter((message) => !normalizedQuery || [message.sender, message.subject, message.snippet].join(' ').toLocaleLowerCase().includes(normalizedQuery))
+    .sort((first, second) => sortMode === 'relevance'
+      ? second.relevance - first.relevance
+      : new Date(second.timestamp) - new Date(first.timestamp));
+
+  return (
+    <div className="gmail-content">
+      <div className="gmail-toolbar">
+        <div className="gmail-inbox-label">
+          <span className="gmail-mark">G</span>
+          <span className="gmail-inbox-copy"><strong>Inbox</strong><small>Sample data</small></span>
+        </div>
+        <button className="button button--outline gmail-connect-button" onClick={onConnect} type="button">Connect Gmail</button>
+      </div>
+      <div className="gmail-controls">
+        <label className="gmail-search">
+          <Search size={13} />
+          <input aria-label="Search Gmail" onChange={(event) => setQuery(event.target.value)} placeholder="Search mail" value={query} />
+          {query && <button aria-label="Clear Gmail search" className="gmail-clear-search" onClick={() => setQuery('')} type="button"><X size={12} /></button>}
+        </label>
+        <button
+          aria-label={sortMode === 'relevance' ? 'Sort by newest' : 'Sort by relevance'}
+          className={'gmail-sort-button' + (sortMode === 'relevance' ? ' is-relevance' : '')}
+          onClick={() => setSortMode((current) => current === 'relevance' ? 'recent' : 'relevance')}
+          type="button"
+        >
+          <Sparkles size={12} />{sortMode === 'relevance' ? 'Relevant first' : 'Newest first'}
+        </button>
+      </div>
+      <div className="gmail-ranking-note"><Sparkles size={12} /><span>{sortMode === 'relevance' ? 'Relevant mail is prioritized over recency' : 'Showing newest messages first'}</span><small>Preview</small></div>
+      <div className="gmail-message-list">
+        {messages.length ? messages.map((message) => (
+          <article className="gmail-message" key={message.id}>
+            <span className="gmail-sender-avatar">{message.initials}</span>
+            <div className="gmail-message-copy">
+              <div className="gmail-sender-line"><strong>{message.sender}</strong><time>{message.time}</time></div>
+              <strong className="gmail-subject">{message.subject}</strong>
+              <p>{message.snippet}</p>
+            </div>
+            {sortMode === 'relevance' && message.relevance >= 0.9 && <span className="gmail-relevance-tag">Relevant</span>}
+          </article>
+        )) : <p className="filter-empty">No mail matches this filter.</p>}
+      </div>
+    </div>
+  );
+}
+
+function DriveContent({ selectedDate, onConnect }) {
+  const [query, setQuery] = useState('');
+  const [sortMode, setSortMode] = useState('relevance');
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const files = DRIVE_FILES
+    .filter((file) => !selectedDate || file.date === selectedDate)
+    .filter((file) => !normalizedQuery || [file.name, file.owner, file.detail, file.kind].join(' ').toLocaleLowerCase().includes(normalizedQuery))
+    .sort((first, second) => sortMode === 'relevance'
+      ? second.relevance - first.relevance
+      : new Date(second.timestamp) - new Date(first.timestamp));
+
+  return (
+    <div className="drive-content">
+      <div className="drive-toolbar">
+        <div className="drive-inbox-label">
+          <span className="drive-mark"><FileText size={14} /></span>
+          <span className="drive-inbox-copy"><strong>Shared with your team</strong><small>Sample data</small></span>
+        </div>
+        <button className="button button--outline drive-connect-button" onClick={onConnect} type="button">Connect Drive</button>
+      </div>
+      <div className="drive-controls">
+        <label className="drive-search">
+          <Search size={13} />
+          <input aria-label="Search Google Drive" onChange={(event) => setQuery(event.target.value)} placeholder="Search files" value={query} />
+          {query && <button aria-label="Clear Drive search" className="gmail-clear-search" onClick={() => setQuery('')} type="button"><X size={12} /></button>}
+        </label>
+        <button
+          aria-label={sortMode === 'relevance' ? 'Sort by recently viewed' : 'Sort by relevance'}
+          className={'gmail-sort-button' + (sortMode === 'relevance' ? ' is-relevance' : '')}
+          onClick={() => setSortMode((current) => current === 'relevance' ? 'recent' : 'relevance')}
+          type="button"
+        >
+          <Sparkles size={12} />{sortMode === 'relevance' ? 'Recommended' : 'Recently viewed'}
+        </button>
+      </div>
+      <div className="gmail-ranking-note"><Sparkles size={12} /><span>{sortMode === 'relevance' ? 'Frequently used, relevant files are prioritized' : 'Showing recently viewed files first'}</span><small>Preview</small></div>
+      <div className="drive-file-list">
+        {files.length ? files.map((file) => (
+          <article className="drive-file" key={file.id}>
+            <span className={'drive-file-kind drive-file-kind--' + file.kind.toLowerCase()}>{file.kind}</span>
+            <div className="drive-file-copy">
+              <div className="drive-file-title"><strong>{file.name}</strong><time>{file.viewed}</time></div>
+              <p>{file.detail}</p>
+              <small>{file.owner} · Viewed {file.views} times</small>
+            </div>
+            {sortMode === 'relevance' && file.relevance >= 0.9 && <span className="gmail-relevance-tag">Relevant</span>}
+          </article>
+        )) : <p className="filter-empty">No files match this filter.</p>}
+      </div>
+    </div>
+  );
+}
+
 function FilesContent({ uploadedFiles }) {
   const files = uploadedFiles.length ? uploadedFiles : [
     { name: 'Product discovery notes.pdf', sizeLabel: '2.4 MB' },
@@ -405,6 +720,48 @@ function Modal({ title, eyebrow, onClose, children, wide = false }) {
   );
 }
 
+function LoginPage({ onLogin }) {
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [error, setError] = useState('');
+  const submit = (event) => {
+    event.preventDefault();
+    if (!email.trim() || !password) {
+      setError('Enter your work email and password to continue.');
+      return;
+    }
+    onLogin(email.trim());
+  };
+
+  return (
+    <main className="login-screen">
+      <section aria-label="CAMO sign in" className="login-shell">
+        <div className="login-intro">
+          <div className="login-brand"><span className="login-logo">C</span><strong>CAMO</strong></div>
+          <div className="login-intro-copy">
+            <span>YOUR TEAM’S SHARED MEMORY</span>
+            <h1>Good work should never get lost.</h1>
+            <p>Keep decisions, conversations, and files connected in one calm workspace.</p>
+          </div>
+          <div className="login-intro-foot"><span className="login-status-dot" /> Your workspace, in context</div>
+        </div>
+        <div className="login-form-panel">
+          <div className="login-form-heading"><span>WELCOME BACK</span><h2>Sign in to CAMO</h2><p>Open your team dashboard and pick up where you left off.</p></div>
+          <form className="login-form" onSubmit={submit}>
+            <label>Work email<input autoComplete="username" onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" required type="email" value={email} /></label>
+            <label>Password<input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required type="password" value={password} /></label>
+            {error && <p className="login-error" role="alert">{error}</p>}
+            <button className="button button--primary login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
+          </form>
+          <div className="login-divider"><span>or</span></div>
+          <button className="login-demo-button" onClick={() => onLogin('Ava Morgan')} type="button">Enter demo workspace</button>
+          <p className="login-prototype-note">Prototype sign-in · no account is connected</p>
+        </div>
+      </section>
+    </main>
+  );
+}
+
 function App() {
   const [logoHovered, setLogoHovered] = useState(false);
   const [pinned, setPinned] = useState(false);
@@ -412,8 +769,11 @@ function App() {
   const railWidth = expanded ? 232 : 88;
   const [windowWidth, setWindowWidth] = useState(typeof window === 'undefined' ? 1440 : window.innerWidth);
   const [activeNav, setActiveNav] = useState('Dashboard');
+  const [authenticated, setAuthenticated] = useState(false);
+  const [userName, setUserName] = useState('Ava Morgan');
   const [rows, setRows] = useState(INITIAL_ROWS);
   const [sizes, setSizes] = useState({});
+  const [zooms, setZooms] = useState({});
   const [widgetPopover, setWidgetPopover] = useState(null);
   const [draggedWidget, setDraggedWidget] = useState(null);
   const [modal, setModal] = useState(null);
@@ -455,15 +815,27 @@ function App() {
     setOpenNotifications(false);
   };
 
-  const setModuleSize = (id, size) => {
-    setSizes((current) => ({ ...current, [id]: size }));
-    setWidgetPopover(null);
+  const setModuleSize = (id, updates) => {
+    const details = MODULES.find((module) => module.id === id);
+    setSizes((current) => ({
+      ...current,
+      [id]: {
+        width: current[id]?.width ?? details?.defaultWidth ?? 50,
+        height: current[id]?.height ?? details?.height ?? 280,
+        ...updates,
+      },
+    }));
+  };
+  const setModuleZoom = (id, zoom) => {
+    setZooms((current) => ({ ...current, [id]: zoom }));
   };
   const addModule = (id) => {
     if (isAdded(id)) return;
+    const details = MODULES.find((module) => module.id === id);
+    const defaultSize = { width: details?.defaultWidth ?? 50, height: details?.height ?? 280 };
     setRows((current) => {
       const next = current.map((row) => ({ ...row, items: [...row.items] }));
-      let target = next.find((row) => row.items.length < 2);
+      let target = next.find((row) => row.items.reduce((total, item) => total + getModuleWidth(item, sizes), 0) + defaultSize.width <= 100);
       if (!target) {
         target = { id: 'row-extra-' + Date.now(), items: [] };
         next.push(target);
@@ -471,7 +843,8 @@ function App() {
       target.items.push(id);
       return next;
     });
-    setSizes((current) => ({ ...current, [id]: 'standard' }));
+    setSizes((current) => ({ ...current, [id]: defaultSize }));
+    setZooms((current) => ({ ...current, [id]: 100 }));
     setToast('Module added to your workspace');
   };
   const removeModule = (id) => {
@@ -493,7 +866,7 @@ function App() {
       }
       const index = targetId ? row.items.indexOf(targetId) : -1;
       row.items.splice(index < 0 ? row.items.length : index + (after ? 1 : 0), 0, dragId);
-      return next;
+      return arrangeModuleRows(next, sizes);
     });
     setDraggedWidget(null);
   };
@@ -521,6 +894,29 @@ function App() {
     setCompletedTasks((current) => ({ ...current, [taskId]: !(current[taskId] ?? taskId === 'sso') }));
   };
   const getDetails = (id) => MODULES.find((item) => item.id === id) || { id, title: 'Workspace module', badge: 'W', height: 280, weight: 592 };
+  const layoutNeedsFix = rows.some((row) => row.items.reduce((total, id) => total + getModuleWidth(id, sizes), 0) > 100);
+  const pageModuleIds = PAGE_MODULES[activeNav];
+  const visibleRows = pageModuleIds
+    ? rows.map((row) => ({ ...row, items: row.items.filter((id) => pageModuleIds.includes(id)) })).filter((row) => row.items.length)
+    : rows;
+  const pageCopy = PAGE_COPY[activeNav] || PAGE_COPY.Dashboard;
+  const firstName = userName.split(/\s+/)[0] || 'there';
+  const pageTitle = activeNav === 'Dashboard' ? pageCopy[0] + ', ' + firstName : pageCopy[0];
+  const handleLogin = (identity) => {
+    const rawName = identity.includes('@') ? identity.split('@')[0].replace(/[._-]+/g, ' ') : identity;
+    const formattedName = rawName.split(/\s+/).filter(Boolean).map((part) => part[0].toUpperCase() + part.slice(1)).join(' ');
+    setUserName(formattedName || 'Ava Morgan');
+    setAuthenticated(true);
+  };
+  const handleSignOut = () => {
+    setAuthenticated(false);
+    setActiveNav('Dashboard');
+  };
+  const fixModuleLayout = () => {
+    setRows((current) => arrangeModuleRows(current, sizes));
+    setWidgetPopover(null);
+    setToast('Modules arranged without overlap');
+  };
   const renderWidgetBody = (id) => {
     if (id === 'notifications') return <NotificationsContent selectedDate={selectedDate} />;
     if (id === 'tasks') return <TaskBoardContent completed={completedTasks} onToggle={toggleTask} selectedDate={selectedDate} />;
@@ -531,6 +927,8 @@ function App() {
     if (id === 'team-calendar') return <CalendarModuleContent selectedDate={selectedDate} setSelectedDate={(date) => { setSelectedDate(date); setDateOpen(false); }} />;
     if (id === 'messages') return <MessagesContent />;
     if (id === 'files') return <FilesContent uploadedFiles={uploadedFiles} />;
+    if (id === 'gmail') return <GmailContent onConnect={() => setModal({ type: 'gmail-connect' })} selectedDate={selectedDate} />;
+    if (id === 'drive') return <DriveContent onConnect={() => setModal({ type: 'drive-connect' })} selectedDate={selectedDate} />;
     return <div className="empty-module"><Inbox size={20} /><span>Your team’s latest activity will appear here.</span></div>;
   };
   const rowDrop = (event, rowId) => {
@@ -545,15 +943,17 @@ function App() {
     handleUploadSelection(event.dataTransfer.files);
   };
 
+  if (!authenticated) return <LoginPage onLogin={handleLogin} />;
+
   return (
     <div className="echo-app" onClick={closeTransient} style={{ '--rail-width': railWidth + 'px' }}>
-      <Sidebar activeNav={activeNav} expanded={expanded} pinned={pinned} setActiveNav={setActiveNav} setHovered={setLogoHovered} setPinned={setPinned} />
-      <TopBar openNotifications={openNotifications} setOpenNotifications={setOpenNotifications} />
+      <Sidebar activeNav={activeNav} expanded={expanded} pinned={pinned} setActiveNav={setActiveNav} setHovered={setLogoHovered} setPinned={setPinned} userName={userName} />
+      <TopBar onSignOut={handleSignOut} openNotifications={openNotifications} setOpenNotifications={setOpenNotifications} userName={userName} />
       <main className="workspace-main">
         <div className="dashboard-viewport" id="dashboard-top" style={viewportStyle}>
           <div className="dashboard-inner" style={innerStyle}>
             <header className="dashboard-heading">
-              <div className="welcome-copy"><h1>Good morning, Ava</h1><p>Your team’s work, knowledge, and next steps in one place.</p></div>
+              <div className="welcome-copy"><h1>{pageTitle}</h1><p>{pageCopy[1]}</p></div>
               <div className="heading-actions">
                 <span className="sample-date">Friday, December 5</span>
                 <button className="button button--outline" onClick={(event) => { event.stopPropagation(); setStagedFiles([]); setModal({ type: 'upload' }); }} type="button"><Upload size={14} /> Upload</button>
@@ -564,7 +964,7 @@ function App() {
             <section className="search-section">
               <form className="search-row" onSubmit={submitSearch}>
                 <label className="search-field">
-                  <input aria-label="Ask Echo" onChange={(event) => setSearchText(event.target.value)} placeholder="Ask Echo about a decision, project, or conversation…" value={searchText} />
+                  <input aria-label="Ask CAMO" onChange={(event) => setSearchText(event.target.value)} placeholder="Ask CAMO about a decision, project, or conversation…" value={searchText} />
                   <button aria-label="Search" className="search-submit" type="submit"><Search size={17} /></button>
                 </label>
                 <div className="date-filter-anchor">
@@ -583,22 +983,31 @@ function App() {
               </form>
               {aiOpen && (
                 <aside className="ai-answer" onClick={(event) => event.stopPropagation()}>
-                  <div className="ai-answer-heading"><span className="ai-sparkle"><Sparkles size={15} /></span><div><strong>Echo AI</strong><small>Workspace answer</small></div><button aria-label="Close answer" className="icon-button" onClick={() => setAiOpen(false)} type="button"><X size={16} /></button></div>
+                  <div className="ai-answer-heading"><span className="ai-sparkle"><Sparkles size={15} /></span><div><strong>CAMO AI</strong><small>Workspace answer</small></div><button aria-label="Close answer" className="icon-button" onClick={() => setAiOpen(false)} type="button"><X size={16} /></button></div>
                   <p>{searchText.trim() ? 'I found a few useful references related to “' + searchText.trim() + '”.' : 'Ask about a project, decision, conversation, or file to get a sourced answer.'} A similar SSO setup was solved last March using the Platform team’s admin checklist.</p>
                   <div className="ai-sources"><span>Platform notes · Mar 14</span><span>3 related cases</span></div>
                 </aside>
               )}
             </section>
 
-            <div className="customize-hint"><span aria-hidden="true">⠿</span><p>Drag to move. Choose Size to resize, or ••• to remove.</p></div>
+            <div className="customize-hint">
+              <span aria-hidden="true">⠿</span>
+              <p>Drag to rearrange. Resize from a corner or adjust width, height, and zoom.</p>
+              <div className="layout-repair-tools">
+                <span className={'layout-status' + (layoutNeedsFix ? ' is-overflowing' : '')} role="status">{layoutNeedsFix ? 'Auto-flow will prevent overlap' : 'No overlaps detected'}</span>
+                <button className="fix-layout-button" onClick={(event) => { event.stopPropagation(); fixModuleLayout(); }} type="button"><Check size={12} /> Fix layout</button>
+              </div>
+            </div>
             <section aria-label="Customizable workspace modules" className="module-board">
-              {rows.map((row) => (
+              {visibleRows.map((row) => (
                 <div aria-label="Module row" className={'module-row' + (row.items.length === 0 ? ' module-row--empty' : '')} key={row.id} onDragOver={(event) => event.preventDefault()} onDrop={(event) => rowDrop(event, row.id)}>
                   {row.items.map((id) => (
                     <WidgetFrame
                       details={getDetails(id)}
                       id={id}
                       key={id}
+                      onOpenPage={MODULE_PAGES[id] ? () => { setActiveNav(MODULE_PAGES[id]); window.scrollTo({ top: 0, behavior: 'smooth' }); } : undefined}
+                      pageLabel={MODULE_PAGES[id]}
                       onDragEnd={() => setDraggedWidget(null)}
                       onDragStart={(event, moduleId) => { event.dataTransfer.effectAllowed = 'move'; event.dataTransfer.setData('text/plain', moduleId); setDraggedWidget(moduleId); }}
                       onDrop={(targetId, after) => moveModule(row.id, targetId, after)}
@@ -606,7 +1015,9 @@ function App() {
                       popover={widgetPopover}
                       setPopover={setWidgetPopover}
                       setSize={setModuleSize}
-                      size={sizes[id] || 'standard'}
+                      setZoom={setModuleZoom}
+                      size={sizes[id] || { width: getDetails(id).defaultWidth ?? 50, height: getDetails(id).height }}
+                      zoom={zooms[id] ?? 100}
                     >
                       {renderWidgetBody(id)}
                     </WidgetFrame>
@@ -637,6 +1048,22 @@ function App() {
             </div>
           )}
           <footer className="dialog-footer"><button className="button button--quiet" onClick={() => setModal(null)} type="button">Cancel</button><button className="button button--primary" onClick={submitUpload} type="button">Upload {stagedFiles.length ? stagedFiles.length + ' file' + (stagedFiles.length === 1 ? '' : 's') : 'files'}</button></footer>
+        </Modal>
+      )}
+
+      {modal?.type === 'gmail-connect' && (
+        <Modal eyebrow="Gmail integration" onClose={() => setModal(null)} title="Connect your Gmail">
+          <p className="dialog-description">This dashboard is showing sample mail. Live inbox sync needs Google sign-in, Gmail API access, and the workspace connection settings.</p>
+          <div className="gmail-setup-note"><Sparkles size={15} /><span>After connection, the inbox can rank relevant mail ahead of newest mail.</span></div>
+          <footer className="dialog-footer"><button className="button button--primary" onClick={() => setModal(null)} type="button">Got it</button></footer>
+        </Modal>
+      )}
+
+      {modal?.type === 'drive-connect' && (
+        <Modal eyebrow="Google Drive integration" onClose={() => setModal(null)} title="Connect your Drive">
+          <p className="dialog-description">This dashboard is showing sample files. Live Drive sync needs Google sign-in, Google Drive API access, and the workspace connection settings.</p>
+          <div className="gmail-setup-note"><Sparkles size={15} /><span>After connection, file search can prioritize relevant documents and files your team uses often.</span></div>
+          <footer className="dialog-footer"><button className="button button--primary" onClick={() => setModal(null)} type="button">Got it</button></footer>
         </Modal>
       )}
 

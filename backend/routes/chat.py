@@ -42,7 +42,6 @@ def chat():
             }), 404
 
         user_id = user["id"]
-        company = user["company"]
         tenant_id = user["tenant_id"]
 
 
@@ -53,7 +52,6 @@ def chat():
         print("\n========== CHAT REQUEST ==========")
 
         print("USER ID:", user_id)
-        print("COMPANY:", company)
         print("TENANT ID:", tenant_id)
         print("QUESTION:", question)
 

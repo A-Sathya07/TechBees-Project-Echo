@@ -1,15 +1,23 @@
 import uuid
+<<<<<<< HEAD
 from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify
 from flask import session
+=======
+from flask import Blueprint, request, jsonify, session
+>>>>>>> b3cd5e40c339322c341e88bf0b64ad69fc4c411e
 from config import supabase
 from database.upload import upload_document
 from rag.parser import extract_text_from_pdf
+
+# FIX 1: Corrected import path (removed 'backend.')
+from rag.pipeline import ingest_pdf
 
 documents_bp = Blueprint("documents", __name__)
 
 ALLOWED_EXTENSIONS = {"pdf"}
 
+<<<<<<< HEAD
 
 @documents_bp.route("/api/documents/activity", methods=["GET", "OPTIONS"])
 def upload_activity():
@@ -44,6 +52,8 @@ def upload_activity():
         return jsonify({"error": "Unable to load upload activity"}), 500
 
 
+=======
+>>>>>>> b3cd5e40c339322c341e88bf0b64ad69fc4c411e
 @documents_bp.route("/api/documents/upload", methods=["POST", "OPTIONS"])
 def upload():
     # 1. Handle CORS Preflight
@@ -56,9 +66,9 @@ def upload():
     if not files or not files[0].filename:
         return jsonify({"error": "No files uploaded or file key is incorrect. Ensure key is 'files'"}), 400
 
-    # 3. Get user_id from headers
+    # 3. Get user_id from form data
     user_id = request.form.get("user_id") 
-    print(user_id)
+    print("USER ID:", user_id)
 
     if not user_id:
         return jsonify({"error": "Missing user authentication (user_id)"}), 401
@@ -66,7 +76,6 @@ def upload():
     processed_documents = []
 
     for file in files:
-        # Ignore empty file inputs in the array
         if file.filename == '':
             continue
 
@@ -94,24 +103,39 @@ def upload():
                 user_id=user_id, 
                 filename=filename, 
                 content_type=file.content_type,
-                extracted_text=extracted_text
+                extracted_text=extracted_text # FIX 2: Pass the actual extracted text
             )
 
             if upload_result.get("status") == "error":
-                status_code = 403 if "Unauthorized" in upload_result.get("message") else 500
-                return jsonify({"error": upload_result.get("message")}), status_code
+                return jsonify({"error": upload_result.get("message")}), 500
 
-            # Append to list ONLY if successful
+            document_id = upload_result.get("document_id")
+
+            # 2. Run the RAG Pipeline (No tenant_id needed)
+            ingest_result = ingest_pdf(
+                file_bytes=file_bytes, 
+                filename=filename, 
+                document_id=document_id
+            )
+
+            if not ingest_result.get("success"):
+                return jsonify({"error": "Failed to process PDF text"}), 500
+
             processed_documents.append({
                 "filename": filename,
+<<<<<<< HEAD
                 "document_id": upload_result.get("document_id"),
                 "source_date": upload_result.get("source_date"),
                 "source_url": upload_result.get("file_url"),
+=======
+                "document_id": document_id
+>>>>>>> b3cd5e40c339322c341e88bf0b64ad69fc4c411e
             })
 
         except Exception as e:
-            print(f"ERROR parsing {filename}:", repr(e))
-            return jsonify({"error": f"Unable to process {filename}"}), 400
+            # FIX 3: Added the except block
+            print(f"ERROR processing {filename}:", repr(e))
+            return jsonify({"error": f"Unable to process {filename}"}), 500
 
     # Return success AFTER the loop finishes
     return jsonify({

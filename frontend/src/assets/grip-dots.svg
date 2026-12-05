@@ -1,0 +1,12 @@
+<svg preserveAspectRatio="none" overflow="visible" style="display: block;" width="3" height="15" viewBox="0 0 3 15" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g id="Grip dots" clip-path="url(#clip0_0_22)">
+<circle id="Grip dot" cx="1.5" cy="1.5" r="1.5" fill="#8D99AE"/>
+<circle id="Grip dot_2" cx="1.5" cy="7.5" r="1.5" fill="#8D99AE"/>
+<circle id="Grip dot_3" cx="1.5" cy="13.5" r="1.5" fill="#8D99AE"/>
+</g>
+<defs>
+<clipPath id="clip0_0_22">
+<rect width="3" height="15" fill="white"/>
+</clipPath>
+</defs>
+</svg>

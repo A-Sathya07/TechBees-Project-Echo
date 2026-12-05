@@ -5,8 +5,6 @@ model = SentenceTransformer("all-MiniLM-L6-v2")
 
 def create_embeddings(chunks):
     print("🚨 USING NEW EMBEDDINGS FUNCTION 🚨")
-    
-    # Force extraction of ONLY the string text
     texts = []
     for chunk in chunks:
         texts.append(str(chunk["text"]))

@@ -1656,6 +1656,9 @@ function App() {
   const [selectedDate, setSelectedDate] = useState("");
   const [searchText, setSearchText] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
+  const [aiAnswer, setAiAnswer] = useState("");
+  const [aiSources, setAiSources] = useState([]);
+  const [aiLoading, setAiLoading] = useState(false);
   const [completedTasks, setCompletedTasks] = useState({ sso: true });
   const [stagedFiles, setStagedFiles] = useState([]);
   const [uploadedFiles, setUploadedFiles] = useState([]);
@@ -1817,11 +1820,45 @@ function App() {
       setToast('Network error.');
     }
   };
-  const submitSearch = (event) => {
+    const submitSearch = async (event) => {
     event?.preventDefault();
     event?.stopPropagation();
+    
+    if (!searchText.trim()) return; // Don't search if empty
+
     setAiOpen(true);
     setDateOpen(false);
+    setAiLoading(true);
+    setAiAnswer(""); // Clear previous answer
+    setAiSources([]);
+
+    try {
+      const response = await fetch("http://localhost:5000/api/chat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ 
+          question: searchText,
+          user_id: sessionStorage.getItem("user_id") // Pass the user_id
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setAiAnswer(data.error || "Failed to get an answer from the AI.");
+        return;
+      }
+
+      // Set the answer and sources from the backend
+      setAiAnswer(data.answer);
+      setAiSources(data.sources || []);
+
+    } catch (error) {
+      console.error("Chat error:", error);
+      setAiAnswer("Network error. Is the Flask backend running?");
+    } finally {
+      setAiLoading(false);
+    }
   };
   const toggleTask = (taskId) => {
     setCompletedTasks((current) => ({
@@ -2096,7 +2133,7 @@ function App() {
                   <Sparkles size={14} /> Ask AI
                 </button>
               </form>
-              {aiOpen && (
+                            {aiOpen && (
                 <aside
                   className="ai-answer"
                   onClick={(event) => event.stopPropagation()}
@@ -2107,7 +2144,7 @@ function App() {
                     </span>
                     <div>
                       <strong>CAMO AI</strong>
-                      <small>Workspace answer</small>
+                      <small>Workspace memory</small>
                     </div>
                     <button
                       aria-label="Close answer"
@@ -2118,19 +2155,47 @@ function App() {
                       <X size={16} />
                     </button>
                   </div>
-                  <p>
-                    {searchText.trim()
-                      ? "I found a few useful references related to “" +
-                        searchText.trim() +
-                        "”."
-                      : "Ask about a project, decision, conversation, or file to get a sourced answer."}{" "}
-                    A similar SSO setup was solved last March using the Platform
-                    team’s admin checklist.
-                  </p>
-                  <div className="ai-sources">
-                    <span>Platform notes · Mar 14</span>
-                    <span>3 related cases</span>
-                  </div>
+
+                  {/* Show Loading State */}
+                  {aiLoading ? (
+                    <p style={{ color: "#666", fontStyle: "italic" }}>
+                      Searching organizational memory...
+                    </p>
+                  ) : (
+                    <>
+                      {/* Show the dynamic answer from Adaption */}
+                      <p style={{ whiteSpace: "pre-wrap", lineHeight: "1.6" }}>
+                        {aiAnswer}
+                      </p>
+
+                      {/* Show the dynamic sources from Supabase */}
+                      {aiSources.length > 0 && (
+                        <div
+                          className="ai-sources"
+                          style={{
+                            marginTop: "16px",
+                            display: "flex",
+                            gap: "8px",
+                            flexWrap: "wrap",
+                          }}
+                        >
+                          {aiSources.map((source, index) => (
+                            <span
+                              key={index}
+                              style={{
+                                backgroundColor: "#f0f0f0",
+                                padding: "4px 8px",
+                                borderRadius: "4px",
+                                fontSize: "12px",
+                              }}
+                            >
+                              📄 {source.source} (Page {source.page})
+                            </span>
+                          ))}
+                        </div>
+                      )}
+                    </>
+                  )}
                 </aside>
               )}
             </section>

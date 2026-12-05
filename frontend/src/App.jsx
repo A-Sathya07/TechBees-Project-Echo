@@ -1,28 +1,37 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+  Activity,
   Bell,
+  BookOpen,
+  CalendarDays,
   Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
   Ellipsis,
   FileText,
+  FolderOpen,
+  HardDrive,
+  Home,
   Inbox,
+  ListChecks,
+  Mail,
   MessageCircle,
   Plus,
   Search,
   Sparkles,
   Trash2,
   Upload,
+  Users,
   X,
 } from "lucide-react";
 import gripDots from "./assets/grip-dots.svg";
 import knowledgeGripDots from "./assets/knowledge-grip-dots.svg";
-import githubConnected from "./assets/github-connected.svg";
+import { apiBaseUrl, supabase } from "./supabase.js";
 
 const INITIAL_ROWS = [
   { id: "row-one", items: ["notifications", "tasks"] },
-  { id: "row-two", items: ["github", "deadlines"] },
+  { id: "row-two", items: ["task-activity", "deadlines"] },
   { id: "row-three", items: ["forgotten", "knowledge"] },
   { id: "row-four", items: ["gmail"] },
   { id: "row-five", items: ["drive"] },
@@ -34,7 +43,6 @@ const MODULES = [
   {
     id: "notifications",
     title: "Notifications",
-    badge: "N",
     height: 380,
     defaultWidth: 36,
     weight: 420,
@@ -42,15 +50,13 @@ const MODULES = [
   {
     id: "tasks",
     title: "Task board",
-    badge: "T",
     height: 232,
     defaultWidth: 64,
     weight: 764,
   },
   {
-    id: "github",
-    title: "GitHub activity",
-    badge: "GH",
+    id: "task-activity",
+    title: "Task activity",
     height: 248,
     defaultWidth: 64,
     weight: 764,
@@ -58,7 +64,6 @@ const MODULES = [
   {
     id: "deadlines",
     title: "Upcoming deadlines",
-    badge: "D",
     height: 380,
     defaultWidth: 36,
     weight: 420,
@@ -66,7 +71,6 @@ const MODULES = [
   {
     id: "forgotten",
     title: "Forgotten knowledge",
-    badge: "AI",
     height: 198,
     defaultWidth: 50,
     weight: 592,
@@ -74,7 +78,6 @@ const MODULES = [
   {
     id: "knowledge",
     title: "Knowledge activity",
-    badge: "K",
     height: 380,
     defaultWidth: 50,
     weight: 592,
@@ -82,7 +85,6 @@ const MODULES = [
   {
     id: "team-calendar",
     title: "Team calendar",
-    badge: "C",
     height: 320,
     defaultWidth: 50,
     weight: 592,
@@ -90,7 +92,6 @@ const MODULES = [
   {
     id: "messages",
     title: "Messages",
-    badge: "M",
     height: 320,
     defaultWidth: 50,
     weight: 592,
@@ -98,7 +99,6 @@ const MODULES = [
   {
     id: "files",
     title: "Team files",
-    badge: "F",
     height: 320,
     defaultWidth: 50,
     weight: 592,
@@ -106,7 +106,6 @@ const MODULES = [
   {
     id: "gmail",
     title: "Gmail",
-    badge: "G",
     height: 400,
     defaultWidth: 100,
     weight: 1184,
@@ -114,7 +113,6 @@ const MODULES = [
   {
     id: "drive",
     title: "Google Drive",
-    badge: "GD",
     height: 400,
     defaultWidth: 100,
     weight: 1184,
@@ -170,6 +168,25 @@ const GMAIL_MESSAGES = [
     relevance: 0.28,
   },
 ];
+
+const MODULE_ICONS = {
+  notifications: Bell,
+  tasks: ListChecks,
+  "task-activity": Activity,
+  deadlines: CalendarDays,
+  forgotten: Sparkles,
+  knowledge: BookOpen,
+  "team-calendar": CalendarDays,
+  messages: MessageCircle,
+  files: FolderOpen,
+  gmail: Mail,
+  drive: HardDrive,
+};
+
+function ModuleIcon({ moduleId, size = 15 }) {
+  const Icon = MODULE_ICONS[moduleId] || FileText;
+  return <Icon aria-hidden="true" size={size} strokeWidth={1.8} />;
+}
 
 const DRIVE_FILES = [
   {
@@ -234,111 +251,170 @@ const DRIVE_FILES = [
   },
 ];
 
-const TASKS = [
-  {
-    id: "feedback",
-    column: "To do",
-    title: "Review launch feedback",
-    owner: "Ava",
-    due: "Dec 8",
-    activityDate: "2026-12-04",
-  },
-  {
-    id: "checklist",
-    column: "To do",
-    title: "Prepare pilot checklist",
-    owner: "Mira",
-    due: "Dec 9",
-    activityDate: "2026-12-05",
-  },
-  {
-    id: "journey",
-    column: "In progress",
-    title: "Map customer journey",
-    owner: "Jon",
-    due: "Today",
-    activityDate: "2026-12-05",
-  },
-  {
-    id: "release",
-    column: "In progress",
-    title: "Draft release notes",
-    owner: "Sam",
-    due: "Dec 12",
-    activityDate: "2026-12-03",
-  },
-  {
-    id: "sso",
-    column: "Done",
-    title: "Confirm SSO access",
-    owner: "Sam",
-    due: "Done",
-    activityDate: "2026-12-05",
-  },
-];
+const GOOGLE_SERVICE_SCOPES = {
+  gmail: "https://www.googleapis.com/auth/gmail.metadata",
+  drive: "https://www.googleapis.com/auth/drive.metadata.readonly",
+};
 
-const NOTIFICATIONS = [
-  {
-    title: "Mira added customer interview notes",
-    detail: "4 notes saved to Product Discovery",
-    time: "12m",
-    date: "2026-12-05",
-  },
-  {
-    title: "Jon mentioned you in #launch",
-    detail: "“Can you review the phased rollout?”",
-    time: "1h",
-    date: "2026-12-05",
-  },
-  {
-    title: "Security review updated",
-    detail: "SSO checks are ready for the pilot",
-    time: "3h",
-    date: "2026-12-04",
-  },
-];
+function toLocalDateKey(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "";
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
 
-const DEADLINES = [
-  {
-    day: "06",
-    date: "2026-12-06",
-    title: "Security review",
-    detail: "Product launch",
-    time: "Tomorrow",
-  },
-  {
-    day: "09",
-    date: "2026-12-09",
-    title: "Customer pilot starts",
-    detail: "Enterprise rollout",
-    time: "4 days",
-  },
-  {
-    day: "12",
-    date: "2026-12-12",
-    title: "Q1 roadmap sign-off",
-    detail: "Planning",
-    time: "Next week",
-  },
-];
+function formatRelativeDate(value) {
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return "Recently";
+
+  const minutes = Math.max(0, Math.floor((Date.now() - date.getTime()) / 60000));
+  if (minutes < 1) return "Just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} hr${hours === 1 ? "" : "s"} ago`;
+  const days = Math.floor(hours / 24);
+  if (days < 7) return `${days} day${days === 1 ? "" : "s"} ago`;
+  return date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+async function requestGoogleApi(url, accessToken, signal) {
+  const response = await fetch(url, {
+    headers: { Authorization: `Bearer ${accessToken}` },
+    signal,
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    throw new Error(
+      payload.error?.message || `Google API request failed (${response.status}).`,
+    );
+  }
+  return payload;
+}
+
+async function fetchRecentGmail(accessToken, signal) {
+  const list = await requestGoogleApi(
+    "https://gmail.googleapis.com/gmail/v1/users/me/messages?maxResults=10",
+    accessToken,
+    signal,
+  );
+  const listedMessages = list.messages || [];
+
+  return Promise.all(
+    listedMessages.map(async ({ id }) => {
+      const detailsUrl = new URL(
+        `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(id)}`,
+      );
+      detailsUrl.searchParams.set("format", "metadata");
+      ["From", "Subject", "Date"].forEach((header) =>
+        detailsUrl.searchParams.append("metadataHeaders", header),
+      );
+      const message = await requestGoogleApi(
+        detailsUrl.toString(),
+        accessToken,
+        signal,
+      );
+      const headers = message.payload?.headers || [];
+      const header = (name) =>
+        headers.find((item) => item.name?.toLowerCase() === name.toLowerCase())
+          ?.value || "";
+      const rawSender = header("From") || "Unknown sender";
+      const sender =
+        rawSender.replace(/\s*<[^>]+>/, "").replace(/^['"]|['"]$/g, "") ||
+        rawSender;
+      const sentAt = new Date(Number(message.internalDate || Date.now()));
+      const labelIds = message.labelIds || [];
+
+      return {
+        id: message.id,
+        sender,
+        initials:
+          sender
+            .split(/\s+/)
+            .filter(Boolean)
+            .slice(0, 2)
+            .map((part) => part[0])
+            .join("")
+            .toUpperCase() || "?",
+        subject: header("Subject") || "(No subject)",
+        snippet: message.snippet || "",
+        time: formatRelativeDate(sentAt),
+        timestamp: sentAt.toISOString(),
+        date: toLocalDateKey(sentAt),
+        direction: labelIds.includes("SENT") ? "Sent" : "Received",
+        important:
+          labelIds.includes("IMPORTANT") || labelIds.includes("STARRED"),
+        webUrl: `https://mail.google.com/mail/u/0/#all/${encodeURIComponent(message.id)}`,
+      };
+    }),
+  );
+}
+
+function driveFileKind(mimeType, name) {
+  const googleTypes = {
+    "application/vnd.google-apps.document": "DOC",
+    "application/vnd.google-apps.spreadsheet": "SHEET",
+    "application/vnd.google-apps.presentation": "SLIDES",
+    "application/vnd.google-apps.drawing": "DRAW",
+    "application/vnd.google-apps.folder": "FOLDER",
+  };
+  if (googleTypes[mimeType]) return googleTypes[mimeType];
+  if (mimeType === "application/pdf") return "PDF";
+  const extension = name.split(".").pop()?.toUpperCase();
+  return extension && extension !== name && extension.length <= 5
+    ? extension
+    : "FILE";
+}
+
+async function fetchRecentDriveFiles(accessToken, signal) {
+  const url = new URL("https://www.googleapis.com/drive/v3/files");
+  url.searchParams.set("pageSize", "10");
+  url.searchParams.set("orderBy", "viewedByMeTime desc,modifiedTime desc");
+  url.searchParams.set("q", "trashed = false");
+  url.searchParams.set(
+    "fields",
+    "files(id,name,mimeType,modifiedTime,viewedByMeTime,owners(displayName,emailAddress),webViewLink,description,starred)",
+  );
+  const response = await requestGoogleApi(url.toString(), accessToken, signal);
+
+  return (response.files || [])
+    .filter((file) => file.mimeType !== "application/vnd.google-apps.folder")
+    .map((file) => {
+      const viewedAt = file.viewedByMeTime || file.modifiedTime;
+      return {
+        id: file.id,
+        name: file.name || "Untitled file",
+        kind: driveFileKind(file.mimeType, file.name || ""),
+        owner: file.owners?.[0]?.displayName || "Shared with you",
+        detail: file.description || file.mimeType?.replace("application/vnd.google-apps.", "Google ") || "Google Drive file",
+        viewed: formatRelativeDate(viewedAt),
+        timestamp: viewedAt || file.modifiedTime || "",
+        modifiedTimestamp: file.modifiedTime || viewedAt || "",
+        date: toLocalDateKey(viewedAt || file.modifiedTime),
+        usageLabel: file.viewedByMeTime
+          ? `Viewed ${formatRelativeDate(file.viewedByMeTime)}`
+          : `Modified ${formatRelativeDate(file.modifiedTime)}`,
+        important: Boolean(file.starred),
+        webViewLink: file.webViewLink,
+      };
+    });
+}
 
 const ACTIVITY = [
   {
-    badge: "DOC",
     title: "Q1 customer research",
     detail: "Mira added four interview summaries",
     state: "Changed",
     date: "2026-12-05",
   },
   {
-    badge: "DEC",
     title: "Enterprise launch decision",
     detail: "Phased access and rationale saved",
     state: "Outgoing",
     date: "2026-12-04",
   },
   {
-    badge: "MSG",
     title: "SSO setup support thread",
     detail: "Linked to three earlier cases",
     state: "Incoming",
@@ -347,18 +423,18 @@ const ACTIVITY = [
 ];
 
 const NAV_ITEMS = [
-  { id: "Dashboard", letter: "D" },
-  { id: "Team", letter: "M" },
-  { id: "Team Files", letter: "F" },
-  { id: "Tasks", letter: "T" },
-  { id: "Activity", letter: "A" },
+  { id: "Dashboard", icon: Home },
+  { id: "Team", icon: Users },
+  { id: "Team Files", icon: FolderOpen },
+  { id: "Tasks", icon: ListChecks },
+  { id: "Activity", icon: Activity },
 ];
 
 const PAGE_MODULES = {
   Team: ["messages", "team-calendar", "gmail"],
   "Team Files": ["files", "drive"],
   Tasks: ["tasks", "deadlines"],
-  Activity: ["notifications", "github", "forgotten", "knowledge"],
+  Activity: ["notifications", "task-activity", "forgotten", "knowledge"],
 };
 
 const MODULE_PAGES = {
@@ -370,7 +446,7 @@ const MODULE_PAGES = {
   tasks: "Tasks",
   deadlines: "Tasks",
   notifications: "Activity",
-  github: "Activity",
+  "task-activity": "Activity",
   forgotten: "Activity",
   knowledge: "Activity",
 };
@@ -393,7 +469,7 @@ function moduleDescription(id) {
   const descriptions = {
     notifications: "Mentions, updates, and activity for your team.",
     tasks: "A shared board for work across your team.",
-    github: "Daily contribution activity over the last year.",
+    "task-activity": "Files uploaded by your team over the last year.",
     deadlines: "Important dates and upcoming milestones.",
     forgotten: "Useful answers found in older team knowledge.",
     knowledge: "Incoming, changed, and outgoing team knowledge.",
@@ -446,6 +522,22 @@ function formatFileSize(bytes) {
   if (bytes < 1024) return bytes + " B";
   if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(0) + " KB";
   return (bytes / (1024 * 1024)).toFixed(1) + " MB";
+}
+
+async function workspaceRequest(path, options = {}) {
+  const token = sessionStorage.getItem("access_token");
+  const headers = {
+    ...(options.body ? { "Content-Type": "application/json" } : {}),
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...(options.headers || {}),
+  };
+  const response = await fetch(`${apiBaseUrl}/api/workspace/${path}`, {
+    ...options,
+    headers,
+  });
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data.error || "The workspace could not be updated.");
+  return data;
 }
 
 function toDateKey(date) {
@@ -584,23 +676,27 @@ function Sidebar({
           </span>
         </div>
         <nav aria-label="Main navigation" className="sidebar-nav">
-          {NAV_ITEMS.map((item) => (
-            <button
-              aria-current={activeNav === item.id ? "page" : undefined}
-              className={
-                "sidebar-nav-item" + (activeNav === item.id ? " is-active" : "")
-              }
-              key={item.id}
-              onClick={() => chooseNav(item)}
-              title={expanded ? undefined : item.id}
-              type="button"
-            >
-              <span aria-hidden="true" className="nav-letter">
-                {item.letter}
-              </span>
-              <span className="nav-label">{item.id}</span>
-            </button>
-          ))}
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button
+                aria-current={activeNav === item.id ? "page" : undefined}
+                className={
+                  "sidebar-nav-item" +
+                  (activeNav === item.id ? " is-active" : "")
+                }
+                key={item.id}
+                onClick={() => chooseNav(item)}
+                title={expanded ? undefined : item.id}
+                type="button"
+              >
+                <span aria-hidden="true" className="nav-icon">
+                  <Icon size={16} strokeWidth={1.8} />
+                </span>
+                <span className="nav-label">{item.id}</span>
+              </button>
+            );
+          })}
         </nav>
       </div>
       <button
@@ -624,7 +720,11 @@ function TopBar({
   setOpenNotifications,
   userName,
   onSignOut,
+  notifications,
+  onMarkRead,
+  onOpenActivity,
 }) {
+  const unreadCount = notifications.filter((item) => !item.read_at).length;
   const initials = userName
     .split(/\s+/)
     .map((part) => part[0])
@@ -648,9 +748,9 @@ function TopBar({
             }}
             type="button"
           >
-            <Bell size={14} />
+            <Bell aria-hidden="true" size={14} />
             <span>Notifications</span>
-            <b>3</b>
+            {unreadCount > 0 && <b>{unreadCount > 99 ? "99+" : unreadCount}</b>}
           </button>
           {openNotifications && (
             <div
@@ -659,19 +759,25 @@ function TopBar({
             >
               <div className="popover-heading">
                 <strong>Notifications</strong>
-                <span>3 new</span>
+                <span>{unreadCount} unread</span>
               </div>
-              {NOTIFICATIONS.map((item) => (
-                <div className="popover-notification" key={item.title}>
+              {notifications.slice(0, 5).map((item) => (
+                <button
+                  className={"popover-notification" + (item.read_at ? " is-read" : "")}
+                  key={item.id}
+                  onClick={() => onMarkRead(item.id)}
+                  type="button"
+                >
                   <span className="unread-dot" />
                   <div>
                     <strong>{item.title}</strong>
                     <small>{item.detail}</small>
                   </div>
-                  <time>{item.time}</time>
-                </div>
+                  <time>{formatRelativeDate(item.created_at)}</time>
+                </button>
               ))}
-              <button className="text-button" type="button">
+              {!notifications.length && <p className="popover-empty">You’re all caught up.</p>}
+              <button className="text-button" onClick={onOpenActivity} type="button">
                 View all notifications
               </button>
             </div>
@@ -792,7 +898,9 @@ function WidgetFrame({
         >
           <img alt="" src={id === "knowledge" ? knowledgeGripDots : gripDots} />
         </button>
-        <span className="widget-badge">{details.badge}</span>
+        <span className="widget-badge">
+          <ModuleIcon moduleId={id} size={16} />
+        </span>
         {onOpenPage ? (
           <button
             className="widget-title-link"
@@ -939,9 +1047,9 @@ function WidgetFrame({
   );
 }
 
-function NotificationsContent({ selectedDate }) {
-  const items = NOTIFICATIONS.filter(
-    (item) => !selectedDate || item.date === selectedDate,
+function NotificationsContent({ notifications, selectedDate, onMarkRead }) {
+  const items = notifications.filter(
+    (item) => !selectedDate || toLocalDateKey(item.created_at) === selectedDate,
   );
   return (
     <div
@@ -952,102 +1060,180 @@ function NotificationsContent({ selectedDate }) {
     >
       {items.length ? (
         items.map((item) => (
-          <article className="notification-item" key={item.title}>
+          <button
+            className={"notification-item" + (item.read_at ? " is-read" : "")}
+            key={item.id}
+            onClick={() => onMarkRead(item.id)}
+            type="button"
+          >
             <span className="unread-dot" />
             <div className="notification-copy">
               <strong>{item.title}</strong>
               <p>{item.detail}</p>
             </div>
-            <time>{item.time}</time>
-          </article>
+            <time>{formatRelativeDate(item.created_at)}</time>
+          </button>
         ))
       ) : (
-        <p className="filter-empty">No notifications on this date.</p>
+        <p className="filter-empty">
+          {notifications.length ? "No notifications on this date." : "No notifications yet."}
+        </p>
       )}
     </div>
   );
 }
 
-function TaskBoardContent({ completed, onToggle, selectedDate }) {
+const TASK_COLUMNS = [
+  { id: "todo", label: "To do" },
+  { id: "in_progress", label: "In progress" },
+  { id: "done", label: "Done" },
+];
+
+function TaskBoardContent({
+  tasks,
+  members,
+  currentUserId,
+  isAdmin,
+  onStatusChange,
+  onAddTask,
+  selectedDate,
+}) {
   return (
-    <div className="task-columns">
-      {["To do", "In progress", "Done"].map((column) => {
-        const visibleTasks = TASKS.filter(
-          (task) =>
-            task.column === column &&
-            (!selectedDate || task.activityDate === selectedDate),
-        );
-        return (
-          <section className="task-column" key={column}>
-            <header>
-              <strong>{column}</strong>
-              <span>{visibleTasks.length}</span>
-            </header>
-            <div className="task-column-cards">
-              {visibleTasks.length ? (
-                visibleTasks.map((task) => {
-                  const isDone = completed[task.id] ?? task.column === "Done";
-                  return (
-                    <article
-                      className={"task-card" + (isDone ? " is-complete" : "")}
-                      key={task.id}
-                    >
-                      <button
-                        aria-label={
-                          (isDone ? "Mark incomplete: " : "Complete: ") +
-                          task.title
-                        }
-                        aria-pressed={isDone}
-                        className="task-check"
-                        onClick={() => onToggle(task.id)}
-                        type="button"
+    <div className="task-board-content">
+      <div className="module-inline-toolbar">
+        <span>{tasks.length} shared tasks</span>
+        {isAdmin && (
+          <button className="button button--outline module-add-button" onClick={onAddTask} type="button">
+            <Plus size={12} /> Add task
+          </button>
+        )}
+      </div>
+      <div className="task-columns">
+        {TASK_COLUMNS.map((column) => {
+          const visibleTasks = tasks.filter((task) => {
+            return task.status === column.id &&
+              (!selectedDate || toLocalDateKey(task.due_at) === selectedDate);
+          });
+          return (
+            <section className="task-column" key={column.id}>
+              <header>
+                <strong>{column.label}</strong>
+                <span>{visibleTasks.length}</span>
+              </header>
+              <div className="task-column-cards">
+                {visibleTasks.length ? (
+                  visibleTasks.map((task) => {
+                    const canChange = isAdmin || String(task.assignee_id) === String(currentUserId);
+                    return (
+                      <article
+                        className={"task-card" + (task.status === "done" ? " is-complete" : "")}
+                        key={task.id}
                       >
-                        {isDone && <Check size={10} />}
-                      </button>
-                      <div className="task-title-area">
-                        <strong>{task.title}</strong>
-                        <small>{task.owner}</small>
-                      </div>
-                      <time>{task.due}</time>
-                    </article>
-                  );
-                })
-              ) : (
-                <p className="filter-empty">No tasks for this date.</p>
-              )}
-            </div>
-          </section>
-        );
-      })}
+                        <div className="task-title-area">
+                          <strong>{task.title}</strong>
+                          <small>{members.find((member) => String(member.id) === String(task.assignee_id))?.full_name || "Unassigned"}</small>
+                        </div>
+                        {canChange ? (
+                          <select
+                            aria-label={`Status for ${task.title}`}
+                            className="task-status-select"
+                            onChange={(event) => onStatusChange(task.id, event.target.value)}
+                            value={task.status}
+                          >
+                            {TASK_COLUMNS.map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                          </select>
+                        ) : (
+                          <span className="task-status-readonly">{column.label}</span>
+                        )}
+                        <time>{task.due_at ? new Date(task.due_at).toLocaleDateString(undefined, { month: "short", day: "numeric" }) : "No date"}</time>
+                      </article>
+                    );
+                  })
+                ) : (
+                  <p className="filter-empty">No tasks in this column.</p>
+                )}
+              </div>
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
 
-function GitHubContent() {
-  const cells = useMemo(
-    () =>
-      Array.from({ length: 52 * 7 }, (_, index) => {
-        const week = Math.floor(index / 7);
-        const day = index % 7;
-        const seed = (week * 17 + day * 11 + week * day * 3) % 23;
-        return seed < 4 ? 0 : seed < 9 ? 1 : seed < 14 ? 2 : seed < 19 ? 3 : 4;
-      }),
-    [],
-  );
+
+function TaskActivityContent({ uploads, loading, error, onSelectDay }) {
+  const { days, monthMarkers, totalFiles, activeDays } = useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    const weekdayOffset = (today.getDay() + 6) % 7;
+    const firstDay = new Date(today);
+    firstDay.setDate(today.getDate() - (51 * 7 + weekdayOffset));
+
+    const filesByDate = new Map();
+    uploads.forEach((file) => {
+      const dateKey = toLocalDateKey(file.uploadedAt);
+      if (!dateKey) return;
+      const files = filesByDate.get(dateKey) || [];
+      files.push(file);
+      filesByDate.set(dateKey, files);
+    });
+
+    const days = Array.from({ length: 52 * 7 }, (_, index) => {
+      const date = new Date(firstDay);
+      date.setDate(firstDay.getDate() + index);
+      const dateKey = toLocalDateKey(date);
+      const files = filesByDate.get(dateKey) || [];
+      const isFuture = date > today;
+      const count = isFuture ? 0 : files.length;
+      const level = count === 0 ? 0 : count === 1 ? 1 : count <= 3 ? 2 : count <= 6 ? 3 : 4;
+      return { date, dateKey, files, count, level, isFuture };
+    });
+
+    const monthMarkers = [];
+    days.forEach((day, index) => {
+      if (day.date.getDate() === 1) {
+        monthMarkers.push({
+          week: Math.floor(index / 7),
+          label: day.date.toLocaleDateString(undefined, { month: "short" }),
+        });
+      }
+    });
+
+    return {
+      days,
+      monthMarkers,
+      totalFiles: days.reduce((total, day) => total + day.count, 0),
+      activeDays: days.filter((day) => day.count > 0).length,
+    };
+  }, [uploads]);
+
+  const dateLabel = (date) =>
+    date.toLocaleDateString(undefined, {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+    });
+  const getUploadLabel = (count) =>
+    `${count} file${count === 1 ? "" : "s"} uploaded`;
+
   return (
-    <div className="github-content">
+    <div className="task-activity-content">
       <div className="activity-summary">
         <div>
-          <strong>192 active days</strong>
-          <span>in the last 52 weeks</span>
+          <strong>{loading ? "Loading uploads…" : `${totalFiles} files`}</strong>
+          <span>uploaded · {activeDays} active days</span>
         </div>
-        <span className="github-connected">
-          <img alt="" src={githubConnected} /> GitHub connected
+        <span className="activity-source">
+          <Upload size={11} /> File uploads
         </span>
       </div>
-      <div className="heatmap-months">
-        {["Jan", "Apr", "Jul", "Oct"].map((month) => (
-          <span key={month}>{month}</span>
+      <div aria-hidden="true" className="heatmap-months">
+        {monthMarkers.map((month) => (
+          <span key={month.week + month.label} style={{ gridColumnStart: month.week + 1 }}>
+            {month.label}
+          </span>
         ))}
       </div>
       <div className="heatmap-area">
@@ -1061,20 +1247,32 @@ function GitHubContent() {
           <span />
         </div>
         <div
-          aria-label="GitHub contributions over the last 52 weeks"
+          aria-label="Files uploaded each day over the last 52 weeks"
           className="heatmap-grid"
         >
-          {cells.map((level, index) => (
-            <span
-              className={"heat-cell heat-cell--" + level}
-              key={index}
-              title={"Contribution level " + level}
-            />
-          ))}
+          {days.map((day) => {
+            if (day.isFuture) {
+              return <span aria-hidden="true" className="heat-cell heat-cell--future" key={day.dateKey} />;
+            }
+            const tooltip = `${dateLabel(day.date)} · ${getUploadLabel(day.count)}`;
+            return (
+              <button
+                aria-label={tooltip}
+                className={"heat-cell heat-cell--" + day.level}
+                data-tooltip={tooltip}
+                key={day.dateKey}
+                onClick={() => onSelectDay(day)}
+                title={tooltip}
+                type="button"
+              />
+            );
+          })}
         </div>
       </div>
       <div className="heatmap-footer">
-        <span>Daily work contributions · sample data</span>
+        <span className={error ? "activity-error" : undefined}>
+          {error || "Click a day to view uploaded files"}
+        </span>
         <div className="heatmap-legend">
           <span>Less</span>
           {[0, 1, 2, 3, 4].map((level) => (
@@ -1087,34 +1285,39 @@ function GitHubContent() {
   );
 }
 
-function DeadlinesContent({ selectedDate }) {
-  const items = DEADLINES.filter(
-    (item) => !selectedDate || item.date === selectedDate,
+function DeadlinesContent({ deadlines, selectedDate, isAdmin, onAddDeadline }) {
+  const items = deadlines.filter(
+    (item) => !selectedDate || toLocalDateKey(item.due_at) === selectedDate,
   );
   return (
-    <div
-      className="deadline-list"
-      style={{
-        gridTemplateRows: "repeat(" + Math.max(items.length, 1) + ", 1fr)",
-      }}
-    >
+    <div className="deadline-content">
+      <div className="module-inline-toolbar">
+        <span>{items.length} upcoming deadline{items.length === 1 ? "" : "s"}</span>
+        {isAdmin && (
+          <button className="button button--outline module-add-button" onClick={onAddDeadline} type="button">
+            <Plus size={12} /> Add deadline
+          </button>
+        )}
+      </div>
+      <div className="deadline-list" style={{ gridTemplateRows: `repeat(${Math.max(items.length, 1)}, minmax(58px, auto))` }}>
       {items.length ? (
         items.map((item) => (
-          <article className="deadline-item" key={item.title}>
+          <article className="deadline-item" key={item.id}>
             <div className="deadline-date">
-              <small>DEC</small>
-              <strong>{item.day}</strong>
+              <small>{new Date(item.due_at).toLocaleDateString(undefined, { month: "short" }).toUpperCase()}</small>
+              <strong>{new Date(item.due_at).toLocaleDateString(undefined, { day: "2-digit" })}</strong>
             </div>
             <div className="deadline-copy">
               <strong>{item.title}</strong>
-              <small>{item.detail}</small>
+              <small>{item.description || "Team deadline"}</small>
             </div>
-            <span className="deadline-pill">{item.time}</span>
+            <span className="deadline-pill">{new Date(item.due_at).toLocaleDateString(undefined, { month: "short", day: "numeric" })}</span>
           </article>
         ))
       ) : (
-        <p className="filter-empty">No deadlines on this date.</p>
+        <p className="filter-empty">No deadlines yet.</p>
       )}
+      </div>
     </div>
   );
 }
@@ -1149,16 +1352,26 @@ function KnowledgeContent({ selectedDate }) {
       }}
     >
       {items.length ? (
-        items.map((item) => (
-          <article className="knowledge-item" key={item.title}>
-            <span className="knowledge-badge">{item.badge}</span>
-            <div className="knowledge-copy">
-              <strong>{item.title}</strong>
-              <small>{item.detail}</small>
-            </div>
-            <span className="knowledge-state">{item.state}</span>
-          </article>
-        ))
+        items.map((item) => {
+          const Icon =
+            item.state === "Incoming"
+              ? Inbox
+              : item.state === "Outgoing"
+                ? Upload
+                : FileText;
+          return (
+            <article className="knowledge-item" key={item.title}>
+              <span className="knowledge-badge">
+                <Icon aria-hidden="true" size={14} />
+              </span>
+              <div className="knowledge-copy">
+                <strong>{item.title}</strong>
+                <small>{item.detail}</small>
+              </div>
+              <span className="knowledge-state">{item.state}</span>
+            </article>
+          );
+        })
       ) : (
         <p className="filter-empty">No knowledge activity on this date.</p>
       )}
@@ -1192,50 +1405,138 @@ function CalendarModuleContent({ selectedDate, setSelectedDate }) {
   );
 }
 
-function MessagesContent() {
+function MessagesContent({
+  conversations,
+  activeConversationId,
+  messages,
+  currentUserId,
+  loading,
+  onSelectConversation,
+  onCreateConversation,
+  onSendMessage,
+}) {
+  const [draft, setDraft] = useState("");
+  const activeConversation = conversations.find((item) => String(item.id) === String(activeConversationId));
+  const submit = (event) => {
+    event.preventDefault();
+    if (!draft.trim()) return;
+    onSendMessage(draft.trim());
+    setDraft("");
+  };
   return (
-    <div className="message-list">
-      <article>
-        <span className="message-avatar">ML</span>
-        <div>
-          <strong>
-            Mira Lee <small>Design team</small>
-          </strong>
-          <p>Can we review the new onboarding flow?</p>
-        </div>
-        <time>12m</time>
-      </article>
-      <article>
-        <span className="message-avatar">JL</span>
-        <div>
-          <strong>
-            Jon Lee <small>#launch</small>
-          </strong>
-          <p>Added the latest rollout notes.</p>
-        </div>
-        <time>1h</time>
-      </article>
-      <article>
-        <span className="message-avatar message-avatar--group">
-          <MessageCircle size={14} />
-        </span>
-        <div>
-          <strong>
-            Product launch <small>Group message</small>
-          </strong>
-          <p>Sam: Checklist is ready for review.</p>
-        </div>
-        <time>3h</time>
-      </article>
+    <div className="messages-content">
+      <div className="messages-toolbar">
+        <span>{conversations.length ? `${conversations.length} conversations` : "Your team inbox"}</span>
+        <button className="button button--outline module-add-button" onClick={onCreateConversation} type="button">
+          <Plus size={12} /> New message
+        </button>
+      </div>
+      <div className="messages-shell">
+        <aside aria-label="Conversations" className="conversation-list">
+          {conversations.map((conversation) => (
+            <button
+              className={"conversation-item" + (String(conversation.id) === String(activeConversationId) ? " is-active" : "")}
+              key={conversation.id}
+              onClick={() => onSelectConversation(conversation.id)}
+              type="button"
+            >
+              <span className="message-avatar"><MessageCircle size={14} /></span>
+              <span className="conversation-copy">
+                <strong>{conversation.display_name}</strong>
+                <small>{conversation.last_message?.body || (conversation.type === "group" ? "Group conversation" : "Direct message")}</small>
+              </span>
+            </button>
+          ))}
+          {!conversations.length && <p className="filter-empty">Start a conversation with your team.</p>}
+        </aside>
+        <section aria-label={activeConversation?.display_name || "Messages"} className="conversation-pane">
+          {activeConversation ? (
+            <>
+              <div className="conversation-heading">
+                <strong>{activeConversation.display_name}</strong>
+                <small>{activeConversation.type === "group" ? "Group message" : "Personal message"}</small>
+              </div>
+              <div className="conversation-messages">
+                {loading ? <p className="filter-empty">Loading messages…</p> : messages.map((message) => (
+                  <article className={String(message.sender_id) === String(currentUserId) ? "chat-message is-mine" : "chat-message"} key={message.id}>
+                    <small>{message.sender_name} · {formatRelativeDate(message.created_at)}</small>
+                    <p>{message.body}</p>
+                  </article>
+                ))}
+                {!loading && !messages.length && <p className="filter-empty">No messages yet. Say hello.</p>}
+              </div>
+              <form className="message-composer" onSubmit={submit}>
+                <input aria-label="Write a message" onChange={(event) => setDraft(event.target.value)} placeholder="Write a message…" value={draft} />
+                <button aria-label="Send message" className="button button--primary" disabled={!draft.trim()} type="submit"><MessageCircle size={14} /></button>
+              </form>
+            </>
+          ) : (
+            <div className="messages-empty"><MessageCircle size={20} /><span>Select a conversation or start a new message.</span></div>
+          )}
+        </section>
+      </div>
     </div>
   );
 }
 
-function GmailContent({ selectedDate, onConnect }) {
+function TeamMembersPanel({ members, isAdmin, teamCode, organizationName, onRemove, onJoin }) {
+  const [joinCode, setJoinCode] = useState("");
+  const join = (event) => {
+    event.preventDefault();
+    if (!joinCode.trim()) return;
+    onJoin(joinCode.trim());
+    setJoinCode("");
+  };
+  return (
+    <section className="team-members-panel">
+      <header className="team-members-heading">
+        <div>
+          <small>YOUR ORGANIZATION</small>
+          <h2>{organizationName || "Team workspace"}</h2>
+        </div>
+        <span>{members.length} member{members.length === 1 ? "" : "s"}</span>
+      </header>
+      {isAdmin && teamCode && (
+        <div className="team-code-card">
+          <div><small>INVITE TEAMMATES WITH THIS CODE</small><strong>{teamCode}</strong></div>
+          <button className="button button--outline" onClick={() => navigator.clipboard?.writeText(teamCode)} type="button">Copy code</button>
+        </div>
+      )}
+      <div className="team-member-list">
+        {members.map((member) => (
+          <article className="team-member-row" key={member.id}>
+            <span className="team-member-avatar">{(member.full_name || "T").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+            <div><strong>{member.full_name || "Teammate"}</strong><small>{isAdmin ? member.email : (member.role === "admin" ? "Organization admin" : "Team member")}</small></div>
+            {member.role === "admin" && <span className="team-role-pill">Admin</span>}
+            {isAdmin && member.role !== "admin" && <button aria-label={`Remove ${member.full_name}`} className="icon-button team-remove-button" onClick={() => onRemove(member)} title="Remove from organization" type="button"><Trash2 size={15} /></button>}
+          </article>
+        ))}
+        {!members.length && <p className="filter-empty">No teammates have joined yet.</p>}
+      </div>
+      {(!isAdmin || members.length === 1) && (
+        <form className="join-team-form" onSubmit={join}>
+          <input aria-label="Team invite code" onChange={(event) => setJoinCode(event.target.value)} placeholder="Have a team code?" value={joinCode} />
+          <button className="button button--outline" disabled={!joinCode.trim()} type="submit">Join team</button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function GmailContent({
+  selectedDate,
+  onConnect,
+  messages: liveMessages,
+  hasGoogleToken,
+  connected,
+  loading,
+  error,
+}) {
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState("relevance");
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const messages = GMAIL_MESSAGES.filter(
+  const sourceMessages = hasGoogleToken ? liveMessages : GMAIL_MESSAGES;
+  const messages = sourceMessages.filter(
     (message) => !selectedDate || message.date === selectedDate,
   )
     .filter(
@@ -1248,7 +1549,10 @@ function GmailContent({ selectedDate, onConnect }) {
     )
     .sort((first, second) =>
       sortMode === "relevance"
-        ? second.relevance - first.relevance
+        ? connected
+          ? Number(second.important) - Number(first.important) ||
+            new Date(second.timestamp) - new Date(first.timestamp)
+          : second.relevance - first.relevance
         : new Date(second.timestamp) - new Date(first.timestamp),
     );
 
@@ -1256,10 +1560,20 @@ function GmailContent({ selectedDate, onConnect }) {
     <div className="gmail-content">
       <div className="gmail-toolbar">
         <div className="gmail-inbox-label">
-          <span className="gmail-mark">G</span>
+          <span className="gmail-mark">
+            <Mail aria-hidden="true" size={14} />
+          </span>
           <span className="gmail-inbox-copy">
             <strong>Inbox</strong>
-            <small>Sample data</small>
+            <small>
+              {loading
+                ? "Connecting…"
+                : connected
+                  ? "Connected"
+                  : hasGoogleToken
+                    ? "Needs attention"
+                    : "Preview data"}
+            </small>
           </span>
         </div>
         <button
@@ -1267,7 +1581,7 @@ function GmailContent({ selectedDate, onConnect }) {
           onClick={onConnect}
           type="button"
         >
-          Connect Gmail
+          {connected ? "Reconnect Gmail" : "Connect Gmail"}
         </button>
       </div>
       <div className="gmail-controls">
@@ -1292,12 +1606,19 @@ function GmailContent({ selectedDate, onConnect }) {
         </label>
         <button
           aria-label={
-            sortMode === "relevance" ? "Sort by newest" : "Sort by relevance"
+            sortMode === "relevance"
+              ? connected
+                ? "Sort by newest"
+                : "Sort by relevance"
+              : connected
+                ? "Sort by important mail"
+                : "Sort by relevance"
           }
           className={
             "gmail-sort-button" +
             (sortMode === "relevance" ? " is-relevance" : "")
           }
+          disabled={loading}
           onClick={() =>
             setSortMode((current) =>
               current === "relevance" ? "recent" : "relevance",
@@ -1306,20 +1627,37 @@ function GmailContent({ selectedDate, onConnect }) {
           type="button"
         >
           <Sparkles size={12} />
-          {sortMode === "relevance" ? "Relevant first" : "Newest first"}
+          {sortMode === "relevance"
+            ? connected
+              ? "Important first"
+              : "Relevant first"
+            : "Newest first"}
         </button>
       </div>
       <div className="gmail-ranking-note">
         <Sparkles size={12} />
         <span>
-          {sortMode === "relevance"
-            ? "Relevant mail is prioritized over recency"
-            : "Showing newest messages first"}
+          {connected
+            ? sortMode === "relevance"
+              ? "Starred and important messages are prioritized"
+              : "Showing newest messages first"
+            : hasGoogleToken
+              ? "Loading messages from your Google account"
+              : sortMode === "relevance"
+                ? "Relevant mail is prioritized over recency"
+                : "Showing newest messages first"}
         </span>
-        <small>Preview</small>
+        <small>{connected ? "Live" : hasGoogleToken ? "Loading" : "Preview"}</small>
       </div>
+      {error && (
+        <p className="integration-message integration-message--error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="gmail-message-list">
-        {messages.length ? (
+        {loading && !messages.length ? (
+          <p className="integration-message">Loading recent mail…</p>
+        ) : messages.length ? (
           messages.map((message) => (
             <article className="gmail-message" key={message.id}>
               <span className="gmail-sender-avatar">{message.initials}</span>
@@ -1328,27 +1666,52 @@ function GmailContent({ selectedDate, onConnect }) {
                   <strong>{message.sender}</strong>
                   <time>{message.time}</time>
                 </div>
-                <strong className="gmail-subject">{message.subject}</strong>
+                <strong className="gmail-subject">
+                  {message.webUrl ? (
+                    <a href={message.webUrl} rel="noreferrer" target="_blank">
+                      {message.subject}
+                    </a>
+                  ) : (
+                    message.subject
+                  )}
+                </strong>
                 <p>{message.snippet}</p>
               </div>
-              {sortMode === "relevance" && message.relevance >= 0.9 && (
-                <span className="gmail-relevance-tag">Relevant</span>
+              {connected && message.direction && (
+                <span className="gmail-direction-tag">{message.direction}</span>
+              )}
+              {sortMode === "relevance" &&
+                (connected ? message.important : message.relevance >= 0.9) && (
+                  <span className="gmail-relevance-tag">
+                    {connected ? "Important" : "Relevant"}
+                  </span>
               )}
             </article>
           ))
-        ) : (
+        ) : error ? null : !hasGoogleToken ? (
           <p className="filter-empty">No mail matches this filter.</p>
+        ) : (
+          <p className="filter-empty">No recent mail found.</p>
         )}
       </div>
     </div>
   );
 }
 
-function DriveContent({ selectedDate, onConnect }) {
+function DriveContent({
+  selectedDate,
+  onConnect,
+  files: liveFiles,
+  hasGoogleToken,
+  connected,
+  loading,
+  error,
+}) {
   const [query, setQuery] = useState("");
   const [sortMode, setSortMode] = useState("relevance");
   const normalizedQuery = query.trim().toLocaleLowerCase();
-  const files = DRIVE_FILES.filter(
+  const sourceFiles = hasGoogleToken ? liveFiles : DRIVE_FILES;
+  const files = sourceFiles.filter(
     (file) => !selectedDate || file.date === selectedDate,
   )
     .filter(
@@ -1361,7 +1724,12 @@ function DriveContent({ selectedDate, onConnect }) {
     )
     .sort((first, second) =>
       sortMode === "relevance"
-        ? second.relevance - first.relevance
+        ? connected
+          ? new Date(second.timestamp) - new Date(first.timestamp)
+          : second.relevance - first.relevance
+        : connected
+          ? new Date(second.modifiedTimestamp) -
+            new Date(first.modifiedTimestamp)
         : new Date(second.timestamp) - new Date(first.timestamp),
     );
 
@@ -1370,11 +1738,19 @@ function DriveContent({ selectedDate, onConnect }) {
       <div className="drive-toolbar">
         <div className="drive-inbox-label">
           <span className="drive-mark">
-            <FileText size={14} />
+            <HardDrive size={14} />
           </span>
           <span className="drive-inbox-copy">
             <strong>Shared with your team</strong>
-            <small>Sample data</small>
+            <small>
+              {loading
+                ? "Connecting…"
+                : connected
+                  ? "Connected"
+                  : hasGoogleToken
+                    ? "Needs attention"
+                    : "Preview data"}
+            </small>
           </span>
         </div>
         <button
@@ -1382,7 +1758,7 @@ function DriveContent({ selectedDate, onConnect }) {
           onClick={onConnect}
           type="button"
         >
-          Connect Drive
+          {connected ? "Reconnect Drive" : "Connect Drive"}
         </button>
       </div>
       <div className="drive-controls">
@@ -1408,13 +1784,18 @@ function DriveContent({ selectedDate, onConnect }) {
         <button
           aria-label={
             sortMode === "relevance"
-              ? "Sort by recently viewed"
-              : "Sort by relevance"
+              ? connected
+                ? "Sort by recently modified"
+                : "Sort by relevance"
+              : connected
+                ? "Sort by recently viewed"
+                : "Sort by relevance"
           }
           className={
             "gmail-sort-button" +
             (sortMode === "relevance" ? " is-relevance" : "")
           }
+          disabled={loading}
           onClick={() =>
             setSortMode((current) =>
               current === "relevance" ? "recent" : "relevance",
@@ -1423,20 +1804,39 @@ function DriveContent({ selectedDate, onConnect }) {
           type="button"
         >
           <Sparkles size={12} />
-          {sortMode === "relevance" ? "Recommended" : "Recently viewed"}
+          {sortMode === "relevance"
+            ? connected
+              ? "Recently viewed"
+              : "Recommended"
+            : connected
+              ? "Recently modified"
+              : "Recently viewed"}
         </button>
       </div>
       <div className="gmail-ranking-note">
         <Sparkles size={12} />
         <span>
-          {sortMode === "relevance"
-            ? "Frequently used, relevant files are prioritized"
-            : "Showing recently viewed files first"}
+          {connected
+            ? sortMode === "relevance"
+              ? "Recently viewed files are prioritized"
+              : "Recently modified files are shown first"
+            : hasGoogleToken
+              ? "Loading files from your Google Drive"
+              : sortMode === "relevance"
+                ? "Frequently used, relevant files are prioritized"
+                : "Showing recently viewed files first"}
         </span>
-        <small>Preview</small>
+        <small>{connected ? "Live" : hasGoogleToken ? "Loading" : "Preview"}</small>
       </div>
+      {error && (
+        <p className="integration-message integration-message--error" role="alert">
+          {error}
+        </p>
+      )}
       <div className="drive-file-list">
-        {files.length ? (
+        {loading && !files.length ? (
+          <p className="integration-message">Loading recent Drive files…</p>
+        ) : files.length ? (
           files.map((file) => (
             <article className="drive-file" key={file.id}>
               <span
@@ -1444,25 +1844,36 @@ function DriveContent({ selectedDate, onConnect }) {
                   "drive-file-kind drive-file-kind--" + file.kind.toLowerCase()
                 }
               >
-                {file.kind}
+                <FileText aria-hidden="true" size={15} />
               </span>
               <div className="drive-file-copy">
                 <div className="drive-file-title">
-                  <strong>{file.name}</strong>
+                  <strong>
+                    {file.webViewLink ? (
+                      <a href={file.webViewLink} rel="noreferrer" target="_blank">
+                        {file.name}
+                      </a>
+                    ) : (
+                      file.name
+                    )}
+                  </strong>
                   <time>{file.viewed}</time>
                 </div>
                 <p>{file.detail}</p>
                 <small>
-                  {file.owner} · Viewed {file.views} times
+                  {file.owner} · {file.usageLabel || `Viewed ${file.views} times`}
                 </small>
               </div>
-              {sortMode === "relevance" && file.relevance >= 0.9 && (
+              {sortMode === "relevance" &&
+                (connected ? file.important : file.relevance >= 0.9) && (
                 <span className="gmail-relevance-tag">Relevant</span>
-              )}
+                )}
             </article>
           ))
-        ) : (
+        ) : error ? null : !hasGoogleToken ? (
           <p className="filter-empty">No files match this filter.</p>
+        ) : (
+          <p className="filter-empty">No recent Drive files found.</p>
         )}
       </div>
     </div>
@@ -1537,18 +1948,79 @@ function Modal({ title, eyebrow, onClose, children, wide = false }) {
   );
 }
 
-function LoginPage({ onLogin }) {
+function LoginPage({ onLogin, onGoogleLogin, onSignUp }) {
+  const [mode, setMode] = useState("signin");
+  const [workspaceMode, setWorkspaceMode] = useState("create");
+  const [fullName, setFullName] = useState("");
+  const [organizationName, setOrganizationName] = useState("");
+  const [teamCode, setTeamCode] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-  const submit = (event) => {
+  const [notice, setNotice] = useState("");
+  const [googleLoading, setGoogleLoading] = useState(false);
+  const submit = async (event) => {
     event.preventDefault();
+    setError("");
+    setNotice("");
+    if (mode === "signup") {
+      if (password !== confirmPassword) {
+        setError("The passwords do not match.");
+        return;
+      }
+      if (workspaceMode === "create" && !organizationName.trim()) {
+        setError("Enter a name for your organization.");
+        return;
+      }
+      if (workspaceMode === "join" && !teamCode.trim()) {
+        setError("Enter the team code your admin shared.");
+        return;
+      }
+      let result;
+      try {
+        result = await onSignUp({
+          fullName: fullName.trim(),
+          email: email.trim(),
+          password,
+          organizationName: organizationName.trim(),
+          teamCode: teamCode.trim(),
+        });
+      } catch (signupError) {
+        setError(signupError.message || "Could not create your account. Please try again.");
+        return;
+      }
+      if (result?.error) {
+        setError(result.error);
+        return;
+      }
+      setMode("signin");
+      setPassword("");
+      setConfirmPassword("");
+      setNotice(result?.message || "Your account is ready. Sign in to continue.");
+      return;
+    }
     if (!email.trim() || !password) {
       setError("Enter your work email and password to continue.");
       return;
     }
 
     onLogin(email.trim(), password);
+  };
+  const continueWithGoogle = async () => {
+    setError("");
+    setGoogleLoading(true);
+
+    try {
+      const loginError = await onGoogleLogin();
+      if (loginError) {
+        setError(loginError);
+        setGoogleLoading(false);
+      }
+    } catch {
+      setError("Could not start Google sign-in. Please try again.");
+      setGoogleLoading(false);
+    }
   };
 
   return (
@@ -1573,15 +2045,38 @@ function LoginPage({ onLogin }) {
         </div>
         <div className="login-form-panel">
           <div className="login-form-heading">
-            <span>WELCOME BACK</span>
-            <h2>Sign in to CAMO</h2>
-            <p>Open your team dashboard and pick up where you left off.</p>
+            <span>{mode === "signin" ? "WELCOME BACK" : "GET STARTED"}</span>
+            <h2>{mode === "signin" ? "Sign in to CAMO" : "Create your account"}</h2>
+            <p>{mode === "signin" ? "Open your team dashboard and pick up where you left off." : "Create an organization or join your team with an invite code."}</p>
           </div>
           <form className="login-form" onSubmit={submit}>
+            {mode === "signup" && (
+              <>
+                <label>
+                  Your name
+                  <input autoComplete="name" onChange={(event) => setFullName(event.target.value)} placeholder="Your full name" required value={fullName} />
+                </label>
+                <div className="workspace-choice" role="group" aria-label="Organization setup">
+                  <button className={workspaceMode === "create" ? "is-selected" : ""} onClick={() => setWorkspaceMode("create")} type="button">Create organization</button>
+                  <button className={workspaceMode === "join" ? "is-selected" : ""} onClick={() => setWorkspaceMode("join")} type="button">Join with code</button>
+                </div>
+                {workspaceMode === "create" ? (
+                  <label>
+                    Organization name
+                    <input autoComplete="organization" onChange={(event) => setOrganizationName(event.target.value)} placeholder="Acme Studio" required value={organizationName} />
+                  </label>
+                ) : (
+                  <label>
+                    Team invite code
+                    <input autoComplete="off" onChange={(event) => setTeamCode(event.target.value.toUpperCase())} placeholder="Enter the code from your admin" required value={teamCode} />
+                  </label>
+                )}
+              </>
+            )}
             <label>
               Work email
               <input
-                autoComplete="username"
+                autoComplete="email"
                 onChange={(event) => setEmail(event.target.value)}
                 placeholder="you@company.com"
                 required
@@ -1594,40 +2089,181 @@ function LoginPage({ onLogin }) {
               <input
                 autoComplete="current-password"
                 onChange={(event) => setPassword(event.target.value)}
-                placeholder="Enter your password"
+                placeholder={mode === "signin" ? "Enter your password" : "Create a password"}
                 required
                 type="password"
                 value={password}
               />
             </label>
+            {mode === "signup" && (
+              <label>
+                Confirm password
+                <input autoComplete="new-password" onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Confirm your password" required type="password" value={confirmPassword} />
+              </label>
+            )}
             {error && (
               <p className="login-error" role="alert">
                 {error}
               </p>
             )}
+            {notice && <p className="login-notice" role="status">{notice}</p>}
             <button
               className="button button--primary login-submit"
               type="submit"
             >
-              Sign in <span aria-hidden="true">→</span>
+              {mode === "signin" ? "Sign in" : "Create account"} <span aria-hidden="true">→</span>
             </button>
           </form>
-          <div className="login-divider">
-            <span>or</span>
-          </div>
-          <button
-            className="login-demo-button"
-            onClick={() => onLogin("Ava Morgan")}
-            type="button"
-          >
-            Enter demo workspace
-          </button>
+          {mode === "signin" && (
+            <>
+              <div className="login-divider"><span>or</span></div>
+              <button className="login-google-button" disabled={googleLoading} onClick={continueWithGoogle} type="button">
+                <svg aria-hidden="true" height="18" viewBox="0 0 48 48" width="18">
+                  <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5Z" />
+                  <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.72 7.18l7.62 5.91c4.45-4.11 7.14-10.16 7.14-17.56Z" />
+                  <path fill="#FBBC05" d="M10.53 28.59A14.4 14.4 0 0 1 9.75 24c0-1.59.27-3.13.76-4.59l-7.98-6.19A23.9 23.9 0 0 0 0 24c0 3.87.93 7.53 2.56 10.78l7.97-6.19Z" />
+                  <path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.9-5.89l-7.62-5.91c-2.12 1.42-4.83 2.26-8.28 2.26-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48Z" />
+                </svg>
+                {googleLoading ? "Connecting to Google…" : "Continue with Google"}
+              </button>
+            </>
+          )}
+          <p className="login-account-switch">
+            {mode === "signin" ? "New to CAMO? " : "Already have an account? "}
+            <button onClick={() => { setMode(mode === "signin" ? "signup" : "signin"); setError(""); setNotice(""); }} type="button">
+              {mode === "signin" ? "Create account" : "Sign in"}
+            </button>
+          </p>
           <p className="login-prototype-note">
-            Prototype sign-in · no account is connected
+            Organization creators become admins. Teammates join with the invite code.
           </p>
         </div>
       </section>
     </main>
+  );
+}
+
+function TaskFormModal({ members, onClose, onSubmit }) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [assigneeId, setAssigneeId] = useState("");
+  const [dueAt, setDueAt] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      await onSubmit({
+        title: title.trim(),
+        description: description.trim(),
+        assignee_id: assigneeId,
+        due_at: dueAt ? new Date(`${dueAt}T23:59:00`).toISOString() : null,
+      });
+    } catch (submitError) {
+      setError(submitError.message || "Could not assign this task.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal eyebrow="Tasks" onClose={onClose} title="Assign a task">
+      <form className="workspace-form" onSubmit={submit}>
+        <label>Task title<input maxLength={200} onChange={(event) => setTitle(event.target.value)} placeholder="What needs to get done?" required value={title} /></label>
+        <label>Details<textarea onChange={(event) => setDescription(event.target.value)} placeholder="Add a little context" rows={3} value={description} /></label>
+        <label>Assign to<select onChange={(event) => setAssigneeId(event.target.value)} required value={assigneeId}><option value="">Choose a teammate</option>{members.map((member) => <option key={member.id} value={member.id}>{member.full_name}{member.role === "admin" ? " · Admin" : ""}</option>)}</select></label>
+        <label>Due date<input onChange={(event) => setDueAt(event.target.value)} type="date" value={dueAt} /></label>
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <footer className="dialog-footer"><button className="button button--quiet" onClick={onClose} type="button">Cancel</button><button className="button button--primary" disabled={saving || !members.length} type="submit">{saving ? "Assigning…" : "Assign task"}</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+function DeadlineFormModal({ onClose, onSubmit }) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [dueAt, setDueAt] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const submit = async (event) => {
+    event.preventDefault();
+    setError("");
+    setSaving(true);
+    try {
+      await onSubmit({
+        title: title.trim(),
+        description: description.trim(),
+        due_at: new Date(`${dueAt}T23:59:00`).toISOString(),
+      });
+    } catch (submitError) {
+      setError(submitError.message || "Could not add this deadline.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal eyebrow="Team dates" onClose={onClose} title="Add a deadline">
+      <form className="workspace-form" onSubmit={submit}>
+        <label>Deadline title<input maxLength={200} onChange={(event) => setTitle(event.target.value)} placeholder="What is due?" required value={title} /></label>
+        <label>Details<textarea onChange={(event) => setDescription(event.target.value)} placeholder="Add a little context" rows={3} value={description} /></label>
+        <label>Due date<input onChange={(event) => setDueAt(event.target.value)} required type="date" value={dueAt} /></label>
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <footer className="dialog-footer"><button className="button button--quiet" onClick={onClose} type="button">Cancel</button><button className="button button--primary" disabled={saving} type="submit">{saving ? "Adding…" : "Add deadline"}</button></footer>
+      </form>
+    </Modal>
+  );
+}
+
+function ConversationFormModal({ members, currentUserId, onClose, onSubmit }) {
+  const [selectedIds, setSelectedIds] = useState([]);
+  const [title, setTitle] = useState("");
+  const [error, setError] = useState("");
+  const [saving, setSaving] = useState(false);
+  const teammates = members.filter((member) => String(member.id) !== String(currentUserId));
+  const toggle = (memberId) => setSelectedIds((current) => current.includes(memberId)
+    ? current.filter((id) => id !== memberId)
+    : [...current, memberId]);
+  const submit = async (event) => {
+    event.preventDefault();
+    if (!selectedIds.length) {
+      setError("Choose at least one teammate.");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await onSubmit({
+        member_ids: selectedIds,
+        type: selectedIds.length > 1 ? "group" : "direct",
+        title: title.trim(),
+      });
+    } catch (submitError) {
+      setError(submitError.message || "Could not start this conversation.");
+    } finally {
+      setSaving(false);
+    }
+  };
+  return (
+    <Modal eyebrow="Team messages" onClose={onClose} title="New conversation" wide>
+      <form className="workspace-form" onSubmit={submit}>
+        <p className="dialog-description">Choose one teammate for a personal message or several for a group message.</p>
+        {selectedIds.length > 1 && <label>Group name<input onChange={(event) => setTitle(event.target.value)} placeholder="e.g. Launch team" value={title} /></label>}
+        <div className="conversation-member-choices">
+          {teammates.map((member) => (
+            <label className="conversation-member-choice" key={member.id}>
+              <input checked={selectedIds.includes(member.id)} onChange={() => toggle(member.id)} type="checkbox" />
+              <span className="team-member-avatar">{(member.full_name || "T").split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase()}</span>
+              <span><strong>{member.full_name || "Teammate"}</strong><small>{member.email || (member.role === "admin" ? "Organization admin" : "Team member")}</small></span>
+            </label>
+          ))}
+          {!teammates.length && <p className="filter-empty">Invite a teammate before starting a conversation.</p>}
+        </div>
+        {error && <p className="login-error" role="alert">{error}</p>}
+        <footer className="dialog-footer"><button className="button button--quiet" onClick={onClose} type="button">Cancel</button><button className="button button--primary" disabled={saving || !teammates.length} type="submit">{saving ? "Starting…" : "Start conversation"}</button></footer>
+      </form>
+    </Modal>
   );
 }
 
@@ -1644,7 +2280,30 @@ function App() {
   const [authenticated, setAuthenticated] = useState(
     !!sessionStorage.getItem("user_id"),
   );
+  const [currentUserId, setCurrentUserId] = useState(sessionStorage.getItem("user_id") || "");
+  const [userRole, setUserRole] = useState("member");
+  const [organizationName, setOrganizationName] = useState("Team workspace");
+  const [teamCode, setTeamCode] = useState("");
+  const [teamMembers, setTeamMembers] = useState([]);
+  const [tasks, setTasks] = useState([]);
+  const [deadlines, setDeadlines] = useState([]);
+  const [notifications, setNotifications] = useState([]);
+  const [conversations, setConversations] = useState([]);
+  const [activeConversationId, setActiveConversationId] = useState("");
+  const [conversationMessages, setConversationMessages] = useState([]);
+  const [conversationLoading, setConversationLoading] = useState(false);
+  const [workspaceReload, setWorkspaceReload] = useState(0);
+  const [layoutLoadedFor, setLayoutLoadedFor] = useState("");
   const [userName, setUserName] = useState("Ava Morgan");
+  const [googleAccessToken, setGoogleAccessToken] = useState("");
+  const [gmailMessages, setGmailMessages] = useState([]);
+  const [driveFiles, setDriveFiles] = useState([]);
+  const [gmailReady, setGmailReady] = useState(false);
+  const [driveReady, setDriveReady] = useState(false);
+  const [gmailLoading, setGmailLoading] = useState(false);
+  const [driveLoading, setDriveLoading] = useState(false);
+  const [gmailError, setGmailError] = useState("");
+  const [driveError, setDriveError] = useState("");
   const [rows, setRows] = useState(INITIAL_ROWS);
   const [sizes, setSizes] = useState({});
   const [zooms, setZooms] = useState({});
@@ -1656,9 +2315,12 @@ function App() {
   const [selectedDate, setSelectedDate] = useState("");
   const [searchText, setSearchText] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
-  const [completedTasks, setCompletedTasks] = useState({ sso: true });
   const [stagedFiles, setStagedFiles] = useState([]);
   const [uploadedFiles, setUploadedFiles] = useState([]);
+  const [uploadActivity, setUploadActivity] = useState([]);
+  const [activityLoading, setActivityLoading] = useState(false);
+  const [activityError, setActivityError] = useState("");
+  const [activityReload, setActivityReload] = useState(0);
   const [toast, setToast] = useState("");
 
   useEffect(() => {
@@ -1666,6 +2328,226 @@ function App() {
     window.addEventListener("resize", onResize);
     return () => window.removeEventListener("resize", onResize);
   }, []);
+  useEffect(() => {
+    if (!supabase) return undefined;
+
+    const applySession = (session) => {
+      const authUser = session?.user;
+      if (!authUser) return;
+
+      if (session.provider_token) setGoogleAccessToken(session.provider_token);
+      setCurrentUserId(authUser.id);
+      sessionStorage.setItem("user_id", authUser.id);
+      sessionStorage.setItem("access_token", session.access_token);
+      setUserName(
+        authUser.user_metadata?.full_name ||
+          authUser.user_metadata?.name ||
+          authUser.email?.split("@")[0] ||
+          "Ava Morgan",
+      );
+      setAuthenticated(true);
+    };
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      applySession(session);
+    });
+
+    const { data: { subscription } } = supabase.auth.onAuthStateChange(
+      (_event, session) => applySession(session),
+    );
+
+    return () => subscription.unsubscribe();
+  }, []);
+  useEffect(() => {
+    if (!authenticated || !currentUserId) return undefined;
+    let active = true;
+    const paths = ["bootstrap", "tasks", "deadlines", "notifications", "conversations"];
+    Promise.allSettled(paths.map((path) => workspaceRequest(path))).then((results) => {
+      if (!active) return;
+      const [bootstrapResult, tasksResult, deadlinesResult, notificationsResult, conversationsResult] = results;
+      if (bootstrapResult.status === "fulfilled") {
+        const data = bootstrapResult.value;
+        setUserName(data.user?.name || "Teammate");
+        setUserRole(data.user?.role || "member");
+        setOrganizationName(data.organization?.name || "Team workspace");
+        setTeamCode(data.organization?.team_code || "");
+        setTeamMembers(data.members || []);
+      }
+      if (tasksResult.status === "fulfilled") setTasks(tasksResult.value.tasks || []);
+      if (deadlinesResult.status === "fulfilled") setDeadlines(deadlinesResult.value.deadlines || []);
+      if (notificationsResult.status === "fulfilled") setNotifications(notificationsResult.value.notifications || []);
+      if (conversationsResult.status === "fulfilled") {
+        const items = conversationsResult.value.conversations || [];
+        setConversations(items);
+        setActiveConversationId((current) =>
+          items.some((item) => String(item.id) === String(current))
+            ? current
+            : items[0]?.id || "",
+        );
+      }
+      const failed = results.find((result) => result.status === "rejected");
+      if (failed) setToast(failed.reason?.message || "Could not load team workspace data.");
+    });
+    return () => { active = false; };
+  }, [authenticated, currentUserId, workspaceReload]);
+  useEffect(() => {
+    if (!authenticated || !currentUserId) return undefined;
+    let active = true;
+    setLayoutLoadedFor("");
+    workspaceRequest("preferences")
+      .then(({ layout }) => {
+        if (!active) return;
+        if (Array.isArray(layout?.rows)) setRows(layout.rows);
+        else setRows(INITIAL_ROWS);
+        setSizes(layout?.sizes && typeof layout.sizes === "object" ? layout.sizes : {});
+        setZooms(layout?.zooms && typeof layout.zooms === "object" ? layout.zooms : {});
+        setLayoutLoadedFor(currentUserId);
+      })
+      .catch((error) => {
+        if (active) setToast(error.message || "Could not load your saved layout.");
+      });
+    return () => { active = false; };
+  }, [authenticated, currentUserId]);
+  useEffect(() => {
+    if (!authenticated || !currentUserId || layoutLoadedFor !== currentUserId) return undefined;
+    const timer = window.setTimeout(() => {
+      workspaceRequest("preferences", {
+        method: "PUT",
+        body: JSON.stringify({ layout: { rows, sizes, zooms } }),
+      }).catch((error) => setToast(error.message || "Could not save your layout."));
+    }, 450);
+    return () => window.clearTimeout(timer);
+  }, [authenticated, currentUserId, layoutLoadedFor, rows, sizes, zooms]);
+  useEffect(() => {
+    if (!authenticated || !currentUserId || !activeConversationId) {
+      setConversationMessages([]);
+      return undefined;
+    }
+    let active = true;
+    const loadMessages = async (initial = false) => {
+      if (initial) setConversationLoading(true);
+      try {
+        const data = await workspaceRequest(`conversations/${activeConversationId}/messages`);
+        if (active) setConversationMessages(data.messages || []);
+      } catch (error) {
+        if (active) setToast(error.message || "Could not load messages.");
+      } finally {
+        if (active && initial) setConversationLoading(false);
+      }
+    };
+    void loadMessages(true);
+    const timer = window.setInterval(() => void loadMessages(), 5000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [authenticated, currentUserId, activeConversationId]);
+  useEffect(() => {
+    if (!authenticated || !currentUserId) return undefined;
+    const refreshNotifications = () => {
+      workspaceRequest("notifications")
+        .then((data) => setNotifications(data.notifications || []))
+        .catch(() => {});
+    };
+    const timer = window.setInterval(refreshNotifications, 20000);
+    return () => window.clearInterval(timer);
+  }, [authenticated, currentUserId]);
+  useEffect(() => {
+    if (!authenticated) return undefined;
+    const accessToken = sessionStorage.getItem("access_token");
+    if (!accessToken) {
+      setUploadActivity([]);
+      setActivityError("Sign in again to load your upload history.");
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    let active = true;
+    setActivityLoading(true);
+    setActivityError("");
+
+    fetch(`${apiBaseUrl}/api/documents/activity`, {
+      headers: { Authorization: `Bearer ${accessToken}` },
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        const data = await response.json().catch(() => ({}));
+        if (!response.ok) {
+          throw new Error(data.error || "Could not load upload activity.");
+        }
+        return data.uploads || [];
+      })
+      .then((uploads) => {
+        if (!active) return;
+        setUploadActivity(
+          uploads.map((upload) => ({
+            id: upload.id,
+            name: upload.title,
+            uploadedAt: upload.source_date,
+            sourceUrl: upload.source_url,
+          })),
+        );
+      })
+      .catch((error) => {
+        if (active && error.name !== "AbortError") {
+          setActivityError(error.message || "Could not load upload activity.");
+        }
+      })
+      .finally(() => {
+        if (active) setActivityLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [authenticated, activityReload]);
+  useEffect(() => {
+    if (!googleAccessToken) return undefined;
+
+    const controller = new AbortController();
+    let active = true;
+    setGmailLoading(true);
+    setDriveLoading(true);
+    setGmailReady(false);
+    setDriveReady(false);
+    setGmailError("");
+    setDriveError("");
+    setGmailMessages([]);
+    setDriveFiles([]);
+
+    fetchRecentGmail(googleAccessToken, controller.signal)
+      .then((messages) => {
+        if (!active) return;
+        setGmailMessages(messages);
+        setGmailReady(true);
+      })
+      .catch((error) => {
+        if (active && error.name !== "AbortError") {
+          setGmailError(error.message || "Could not load Gmail.");
+        }
+      })
+      .finally(() => {
+        if (active) setGmailLoading(false);
+      });
+
+    fetchRecentDriveFiles(googleAccessToken, controller.signal)
+      .then((files) => {
+        if (!active) return;
+        setDriveFiles(files);
+        setDriveReady(true);
+      })
+      .catch((error) => {
+        if (active && error.name !== "AbortError") {
+          setDriveError(error.message || "Could not load Google Drive.");
+        }
+      })
+      .finally(() => {
+        if (active) setDriveLoading(false);
+      });
+
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, [googleAccessToken]);
   useEffect(() => {
     if (!toast) return undefined;
     const timer = window.setTimeout(() => setToast(""), 3200);
@@ -1785,19 +2667,19 @@ function App() {
     if (!stagedFiles.length) return;
 
     const formData = new FormData();
-    
-    // 1. Add the file
-    formData.append('files', stagedFiles[0].file); 
-    
-    // 2. Add the user_id directly into the form data
+    stagedFiles.forEach(({ file }) => formData.append("files", file));
+
     const userId = sessionStorage.getItem('user_id');
     formData.append('user_id', userId);
+    const accessToken = sessionStorage.getItem("access_token");
 
     try {
-      const response = await fetch('http://localhost:5000/api/documents/upload', {
+      const response = await fetch(`${apiBaseUrl}/api/documents/upload`, {
         method: 'POST',
         body: formData, 
-        // DO NOT INCLUDE A 'headers' OBJECT HERE. FormData sets it automatically.
+        headers: accessToken
+          ? { Authorization: `Bearer ${accessToken}` }
+          : {},
       });
 
       const data = await response.json();
@@ -1807,7 +2689,19 @@ function App() {
         return;
       }
 
-      setUploadedFiles((current) => current.concat({ name: stagedFiles[0].name, sizeLabel: stagedFiles[0].sizeLabel }));
+      setUploadedFiles((current) =>
+        current.concat(
+          stagedFiles.map(({ name, sizeLabel }) => ({ name, sizeLabel })),
+        ),
+      );
+      const newUploads = (data.documents || []).map((document, index) => ({
+        id: document.document_id || `upload-${Date.now()}-${index}`,
+        name: document.filename,
+        uploadedAt: document.source_date || new Date().toISOString(),
+        sourceUrl: document.source_url || "",
+      }));
+      setUploadActivity((current) => [...newUploads, ...current]);
+      setActivityReload((current) => current + 1);
       setToast('File uploaded successfully');
       setStagedFiles([]);
       setModal(null); 
@@ -1823,17 +2717,108 @@ function App() {
     setAiOpen(true);
     setDateOpen(false);
   };
-  const toggleTask = (taskId) => {
-    setCompletedTasks((current) => ({
-      ...current,
-      [taskId]: !(current[taskId] ?? taskId === "sso"),
-    }));
+  const markNotificationRead = async (notificationId) => {
+    const previousReadAt = notifications.find((item) => item.id === notificationId)?.read_at || null;
+    setNotifications((current) => current.map((item) => item.id === notificationId
+      ? { ...item, read_at: item.read_at || new Date().toISOString() }
+      : item));
+    try {
+      await workspaceRequest(`notifications/${notificationId}/read`, { method: "POST" });
+    } catch (error) {
+      setNotifications((current) => current.map((item) => item.id === notificationId
+        ? { ...item, read_at: previousReadAt }
+        : item));
+      setToast(error.message || "Could not update this notification.");
+    }
+  };
+  const changeTaskStatus = async (taskId, status) => {
+    try {
+      const data = await workspaceRequest(`tasks/${taskId}`, {
+        method: "PATCH",
+        body: JSON.stringify({ status }),
+      });
+      setTasks((current) => current.map((task) => task.id === taskId ? data.task : task));
+      setWorkspaceReload((current) => current + 1);
+    } catch (error) {
+      setToast(error.message || "Could not update this task.");
+    }
+  };
+  const createTask = async (task) => {
+    try {
+      await workspaceRequest("tasks", { method: "POST", body: JSON.stringify(task) });
+      setModal(null);
+      setWorkspaceReload((current) => current + 1);
+      setToast("Task assigned to your teammate");
+    } catch (error) {
+      setToast(error.message || "Could not create the task.");
+      throw error;
+    }
+  };
+  const createDeadline = async (deadline) => {
+    try {
+      await workspaceRequest("deadlines", { method: "POST", body: JSON.stringify(deadline) });
+      setModal(null);
+      setWorkspaceReload((current) => current + 1);
+      setToast("Deadline added for your team");
+    } catch (error) {
+      setToast(error.message || "Could not add the deadline.");
+      throw error;
+    }
+  };
+  const removeTeamMember = async (member) => {
+    try {
+      await workspaceRequest(`team/members/${member.id}`, { method: "DELETE" });
+      setModal(null);
+      setWorkspaceReload((current) => current + 1);
+      setToast(`${member.full_name || "Teammate"} removed from the organization`);
+    } catch (error) {
+      setToast(error.message || "Could not remove this teammate.");
+    }
+  };
+  const joinTeam = async (code) => {
+    try {
+      const result = await workspaceRequest("team/join", {
+        method: "POST",
+        body: JSON.stringify({ team_code: code }),
+      });
+      setUserRole("member");
+      setWorkspaceReload((current) => current + 1);
+      setToast(`You joined ${result.organization || "the team"}`);
+    } catch (error) {
+      setToast(error.message || "Could not join that team.");
+    }
+  };
+  const createConversation = async (conversation) => {
+    try {
+      const result = await workspaceRequest("conversations", {
+        method: "POST",
+        body: JSON.stringify(conversation),
+      });
+      setActiveConversationId(result.conversation.id);
+      setModal(null);
+      setWorkspaceReload((current) => current + 1);
+    } catch (error) {
+      setToast(error.message || "Could not start the conversation.");
+      throw error;
+    }
+  };
+  const sendTeamMessage = async (body) => {
+    if (!activeConversationId) return;
+    try {
+      const data = await workspaceRequest(`conversations/${activeConversationId}/messages`, {
+        method: "POST",
+        body: JSON.stringify({ body }),
+      });
+      setConversationMessages((current) => [...current, data.message]);
+      setWorkspaceReload((current) => current + 1);
+    } catch (error) {
+      setToast(error.message || "Could not send your message.");
+    }
   };
   const getDetails = (id) =>
     MODULES.find((item) => item.id === id) || {
       id,
       title: "Workspace module",
-      badge: "W",
       height: 280,
       weight: 592,
     };
@@ -1855,9 +2840,30 @@ function App() {
   const firstName = userName.split(/\s+/)[0] || "there";
   const pageTitle =
     activeNav === "Dashboard" ? pageCopy[0] + ", " + firstName : pageCopy[0];
+  const handleSignUp = async ({ fullName, email, password, organizationName: newOrganizationName, teamCode: inviteCode }) => {
+    if (!supabase) return { error: "Account creation is unavailable because this build has no Supabase connection." };
+    const { data, error } = await supabase.auth.signUp({
+      email,
+      password,
+      options: {
+        data: {
+          full_name: fullName,
+          organization_name: inviteCode ? undefined : newOrganizationName,
+          team_code: inviteCode || undefined,
+        },
+      },
+    });
+    if (error) return { error: error.message };
+    if (data.session) await supabase.auth.signOut();
+    sessionStorage.removeItem("user_id");
+    sessionStorage.removeItem("access_token");
+    setCurrentUserId("");
+    setAuthenticated(false);
+    return { message: "Account created. Check your email if verification is required, then sign in." };
+  };
   const handleLogin = async (email, password) => {
     try {
-      const response = await fetch("http://localhost:5000/api/auth/login", {
+      const response = await fetch(`${apiBaseUrl}/api/auth/login`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ email, password }),
@@ -1871,7 +2877,9 @@ function App() {
       }
 
       sessionStorage.setItem("user_id", data.user.id);
+      sessionStorage.setItem("access_token", data.access_token);
 
+      setCurrentUserId(data.user.id);
       setUserName(email.split("@")[0]);
       setAuthenticated(true);
     } catch (error) {
@@ -1879,8 +2887,58 @@ function App() {
       alert("Network error.");
     }
   };
+  const handleGoogleLogin = async (service = "") => {
+    if (!supabase) {
+      return "Google sign-in is unavailable because this build has no Supabase connection.";
+    }
+
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: "google",
+      options: {
+        redirectTo: window.location.origin,
+        ...(service && GOOGLE_SERVICE_SCOPES[service]
+          ? {
+              scopes: GOOGLE_SERVICE_SCOPES[service],
+              queryParams: {
+                prompt: "consent",
+                include_granted_scopes: "true",
+              },
+            }
+          : {}),
+      },
+    });
+
+    return error?.message || "";
+  };
+  const handleGoogleConnect = async (service) => {
+    try {
+      const error = await handleGoogleLogin(service);
+      if (error) setToast(error);
+    } catch (error) {
+      setToast(error.message || "Could not connect this Google service.");
+    }
+  };
   const handleSignOut = () => {
+    if (supabase) void supabase.auth.signOut();
     sessionStorage.removeItem("user_id");
+    sessionStorage.removeItem("access_token");
+    setCurrentUserId("");
+    setLayoutLoadedFor("");
+    setGoogleAccessToken("");
+    setGmailMessages([]);
+    setDriveFiles([]);
+    setUploadActivity([]);
+    setTeamMembers([]);
+    setTeamCode("");
+    setTasks([]);
+    setDeadlines([]);
+    setNotifications([]);
+    setConversations([]);
+    setConversationMessages([]);
+    setActiveConversationId("");
+    setUserRole("member");
+    setGmailReady(false);
+    setDriveReady(false);
     setAuthenticated(false);
     setActiveNav("Dashboard");
   };
@@ -1891,18 +2949,43 @@ function App() {
   };
   const renderWidgetBody = (id) => {
     if (id === "notifications")
-      return <NotificationsContent selectedDate={selectedDate} />;
+      return (
+        <NotificationsContent
+          notifications={notifications}
+          selectedDate={selectedDate}
+          onMarkRead={markNotificationRead}
+        />
+      );
     if (id === "tasks")
       return (
         <TaskBoardContent
-          completed={completedTasks}
-          onToggle={toggleTask}
+          tasks={tasks}
+          members={teamMembers}
+          currentUserId={currentUserId}
+          isAdmin={userRole === "admin"}
+          onStatusChange={changeTaskStatus}
+          onAddTask={() => setModal({ type: "new-task" })}
           selectedDate={selectedDate}
         />
       );
-    if (id === "github") return <GitHubContent />;
+    if (id === "task-activity")
+      return (
+        <TaskActivityContent
+          uploads={uploadActivity}
+          loading={activityLoading}
+          error={activityError}
+          onSelectDay={(day) => setModal({ type: "upload-activity", day })}
+        />
+      );
     if (id === "deadlines")
-      return <DeadlinesContent selectedDate={selectedDate} />;
+      return (
+        <DeadlinesContent
+          deadlines={deadlines}
+          selectedDate={selectedDate}
+          isAdmin={userRole === "admin"}
+          onAddDeadline={() => setModal({ type: "new-deadline" })}
+        />
+      );
     if (id === "forgotten") return <ForgottenContent />;
     if (id === "knowledge")
       return <KnowledgeContent selectedDate={selectedDate} />;
@@ -1916,20 +2999,42 @@ function App() {
           }}
         />
       );
-    if (id === "messages") return <MessagesContent />;
+    if (id === "messages")
+      return (
+        <MessagesContent
+          conversations={conversations}
+          activeConversationId={activeConversationId}
+          messages={conversationMessages}
+          currentUserId={currentUserId}
+          loading={conversationLoading}
+          onSelectConversation={setActiveConversationId}
+          onCreateConversation={() => setModal({ type: "new-conversation" })}
+          onSendMessage={sendTeamMessage}
+        />
+      );
     if (id === "files") return <FilesContent uploadedFiles={uploadedFiles} />;
     if (id === "gmail")
       return (
         <GmailContent
-          onConnect={() => setModal({ type: "gmail-connect" })}
+          onConnect={() => handleGoogleConnect("gmail")}
           selectedDate={selectedDate}
+          messages={gmailMessages}
+          hasGoogleToken={Boolean(googleAccessToken)}
+          connected={gmailReady}
+          loading={gmailLoading}
+          error={gmailError}
         />
       );
     if (id === "drive")
       return (
         <DriveContent
-          onConnect={() => setModal({ type: "drive-connect" })}
+          onConnect={() => handleGoogleConnect("drive")}
           selectedDate={selectedDate}
+          files={driveFiles}
+          hasGoogleToken={Boolean(googleAccessToken)}
+          connected={driveReady}
+          loading={driveLoading}
+          error={driveError}
         />
       );
     return (
@@ -1955,7 +3060,10 @@ function App() {
     handleUploadSelection(event.dataTransfer.files);
   };
 
-  if (!authenticated) return <LoginPage onLogin={handleLogin} />;
+  if (!authenticated)
+    return (
+      <LoginPage onLogin={handleLogin} onGoogleLogin={handleGoogleLogin} onSignUp={handleSignUp} />
+    );
 
   return (
     <div
@@ -1977,6 +3085,9 @@ function App() {
         openNotifications={openNotifications}
         setOpenNotifications={setOpenNotifications}
         userName={userName}
+        notifications={notifications}
+        onMarkRead={markNotificationRead}
+        onOpenActivity={() => { setActiveNav("Activity"); setOpenNotifications(false); }}
       />
       <main className="workspace-main">
         <div
@@ -1991,7 +3102,13 @@ function App() {
                 <p>{pageCopy[1]}</p>
               </div>
               <div className="heading-actions">
-                <span className="sample-date">Friday, December 5</span>
+                <span className="sample-date">
+                  {new Date().toLocaleDateString(undefined, {
+                    weekday: "long",
+                    month: "long",
+                    day: "numeric",
+                  })}
+                </span>
                 <button
                   className="button button--outline"
                   onClick={(event) => {
@@ -2015,6 +3132,17 @@ function App() {
                 </button>
               </div>
             </header>
+
+            {activeNav === "Team" && (
+              <TeamMembersPanel
+                members={teamMembers}
+                isAdmin={userRole === "admin"}
+                teamCode={teamCode}
+                organizationName={organizationName}
+                onRemove={(member) => setModal({ type: "remove-member", member })}
+                onJoin={joinTeam}
+              />
+            )}
 
             <section className="search-section">
               <form className="search-row" onSubmit={submitSearch}>
@@ -2230,6 +3358,97 @@ function App() {
         </div>
       </main>
 
+      {modal?.type === "new-task" && userRole === "admin" && (
+        <TaskFormModal
+          members={teamMembers}
+          onClose={() => setModal(null)}
+          onSubmit={createTask}
+        />
+      )}
+      {modal?.type === "new-deadline" && userRole === "admin" && (
+        <DeadlineFormModal
+          onClose={() => setModal(null)}
+          onSubmit={createDeadline}
+        />
+      )}
+      {modal?.type === "new-conversation" && (
+        <ConversationFormModal
+          members={teamMembers}
+          currentUserId={currentUserId}
+          onClose={() => setModal(null)}
+          onSubmit={createConversation}
+        />
+      )}
+      {modal?.type === "remove-member" && userRole === "admin" && (
+        <Modal
+          eyebrow="Organization members"
+          onClose={() => setModal(null)}
+          title={`Remove ${modal.member.full_name || "this teammate"}?`}
+        >
+          <p className="dialog-description">
+            They will lose access to this organization’s team conversations and tasks.
+          </p>
+          <footer className="dialog-footer">
+            <button className="button button--quiet" onClick={() => setModal(null)} type="button">Cancel</button>
+            <button className="button button--danger" onClick={() => removeTeamMember(modal.member)} type="button"><Trash2 size={14} /> Remove member</button>
+          </footer>
+        </Modal>
+      )}
+
+      {modal?.type === "upload-activity" && (
+        <Modal
+          eyebrow="Task activity"
+          onClose={() => setModal(null)}
+          title={modal.day.date.toLocaleDateString(undefined, {
+            weekday: "long",
+            month: "long",
+            day: "numeric",
+            year: "numeric",
+          })}
+          wide
+        >
+          <p className="dialog-description">
+            {modal.day.files.length} file{modal.day.files.length === 1 ? "" : "s"} uploaded on this day.
+          </p>
+          {modal.day.files.length ? (
+            <div className="activity-upload-list">
+              {modal.day.files.map((file) => (
+                <article className="activity-upload-item" key={file.id}>
+                  <span className="activity-upload-icon">
+                    <FileText size={15} />
+                  </span>
+                  <div>
+                    <strong>{file.name}</strong>
+                    <small>
+                      {file.uploadedAt
+                        ? new Date(file.uploadedAt).toLocaleTimeString(
+                            undefined,
+                            { hour: "numeric", minute: "2-digit" },
+                          )
+                        : "Uploaded"}
+                    </small>
+                  </div>
+                  {file.sourceUrl && (
+                    <a
+                      className="activity-file-link"
+                      href={file.sourceUrl}
+                      rel="noreferrer"
+                      target="_blank"
+                    >
+                      Open
+                    </a>
+                  )}
+                </article>
+              ))}
+            </div>
+          ) : (
+            <p className="filter-empty activity-no-uploads">
+              No files were uploaded on this day.
+            </p>
+          )}
+        </Modal>
+      )}
+
       {modal?.type === "upload" && (
         <Modal
           eyebrow="Workspace files"
@@ -2247,6 +3466,7 @@ function App() {
           >
             <input
               aria-label="Choose files"
+              accept=".pdf,application/pdf"
               multiple
               onChange={(event) => handleUploadSelection(event.target.files)}
               type="file"
@@ -2257,7 +3477,7 @@ function App() {
             <strong>
               Drop files here or <u>browse</u>
             </strong>
-            <small>PDF, documents, images, and more</small>
+            <small>PDF files only</small>
           </label>
           {stagedFiles.length > 0 && (
             <div className="staged-files">
@@ -2310,65 +3530,6 @@ function App() {
         </Modal>
       )}
 
-      {modal?.type === "gmail-connect" && (
-        <Modal
-          eyebrow="Gmail integration"
-          onClose={() => setModal(null)}
-          title="Connect your Gmail"
-        >
-          <p className="dialog-description">
-            This dashboard is showing sample mail. Live inbox sync needs Google
-            sign-in, Gmail API access, and the workspace connection settings.
-          </p>
-          <div className="gmail-setup-note">
-            <Sparkles size={15} />
-            <span>
-              After connection, the inbox can rank relevant mail ahead of newest
-              mail.
-            </span>
-          </div>
-          <footer className="dialog-footer">
-            <button
-              className="button button--primary"
-              onClick={() => setModal(null)}
-              type="button"
-            >
-              Got it
-            </button>
-          </footer>
-        </Modal>
-      )}
-
-      {modal?.type === "drive-connect" && (
-        <Modal
-          eyebrow="Google Drive integration"
-          onClose={() => setModal(null)}
-          title="Connect your Drive"
-        >
-          <p className="dialog-description">
-            This dashboard is showing sample files. Live Drive sync needs Google
-            sign-in, Google Drive API access, and the workspace connection
-            settings.
-          </p>
-          <div className="gmail-setup-note">
-            <Sparkles size={15} />
-            <span>
-              After connection, file search can prioritize relevant documents
-              and files your team uses often.
-            </span>
-          </div>
-          <footer className="dialog-footer">
-            <button
-              className="button button--primary"
-              onClick={() => setModal(null)}
-              type="button"
-            >
-              Got it
-            </button>
-          </footer>
-        </Modal>
-      )}
-
       {modal?.type === "add" && (
         <Modal
           eyebrow="Make it yours"
@@ -2384,7 +3545,9 @@ function App() {
               const added = isAdded(module.id);
               return (
                 <article className="module-library-card" key={module.id}>
-                  <span className="widget-badge">{module.badge}</span>
+                  <span className="widget-badge">
+                    <ModuleIcon moduleId={module.id} size={15} />
+                  </span>
                   <div>
                     <strong>{module.title}</strong>
                     <small>{moduleDescription(module.id)}</small>

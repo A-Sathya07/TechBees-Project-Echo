@@ -24,6 +24,14 @@ Apply [`20261205120000_camo_auth_profiles.sql`](../supabase/migrations/202612051
 
 The migration has not been applied remotely from this checkout. The connected Supabase app exposes project permissions in this session, but no database SQL execution action is available here.
 
+## Team workspace and organization roles
+
+Apply [`20261205193709_camo_team_workspace_features.sql`](../supabase/migrations/20261205193709_camo_team_workspace_features.sql) after the auth profile migration. Creating an organization during signup makes the creator its admin and gives the organization a team code. Signing up with an existing code joins that organization as a member. Google sign-in creates a workspace automatically; a user can join an existing team from the Team page with its code.
+
+The existing Team page contains the member list and invite code. Admin-only controls appear inside the existing Tasks and Deadlines modules, and only admins see the remove-member action. Notifications and direct/group messages are stored by organization. Dashboard layout preferences are stored per user.
+
+The workspace tables have RLS enabled and are accessible only to the server-side service role. The Flask API validates the Supabase access token and checks the profile's database role and tenant before returning or changing workspace records. Never expose `SUPABASE_SECRET_KEY` in the frontend.
+
 ## Local configuration
 
 `frontend/.env.local` is ignored by Git and was populated from the project’s existing Supabase URL and publishable key. Restart Vite after changing environment values.
@@ -64,8 +72,11 @@ Google OAuth cannot complete until the provider credentials and redirect URLs ar
 ## Files changed
 
 - `frontend/src/App.jsx` — auth screens, login/signup flows, session restore, OAuth, and profile loading.
+- `frontend/src/styles.css` — team directory, task/deadline forms, notifications, and direct/group messaging UI.
 - `frontend/src/supabase.js` — browser client using the publishable key only.
 - `backend/routes/auth.py` — email/username login and authenticated profile endpoints.
+- `backend/routes/workspace.py`, `backend/app.py` — authenticated workspace API, team membership, role checks, tasks, deadlines, notifications, messages, and saved layouts.
 - `backend/database/queries.py` — query the actual RAGSHIELD user columns.
 - `backend/routes/chat.py`, `backend/routes/documents.py`, `backend/database/upload.py` — use tenant IDs instead of the nonexistent company field.
 - `supabase/migrations/20261205120000_camo_auth_profiles.sql` — profile and username schema change.
+- `supabase/migrations/20261205193709_camo_team_workspace_features.sql` — team codes and roles, per-user layouts, shared task/deadline data, notifications, and conversations.

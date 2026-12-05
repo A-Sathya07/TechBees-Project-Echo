@@ -1,4 +1,5 @@
 import uuid
+from datetime import datetime, timedelta, timezone
 from flask import Blueprint, request, jsonify
 from flask import session
 from config import supabase
@@ -8,6 +9,39 @@ from rag.parser import extract_text_from_pdf
 documents_bp = Blueprint("documents", __name__)
 
 ALLOWED_EXTENSIONS = {"pdf"}
+
+
+@documents_bp.route("/api/documents/activity", methods=["GET", "OPTIONS"])
+def upload_activity():
+    if request.method == "OPTIONS":
+        return jsonify({"status": "ok"}), 200
+
+    authorization = request.headers.get("Authorization", "")
+    token = authorization[7:].strip() if authorization.lower().startswith("bearer ") else ""
+    if not token:
+        return jsonify({"error": "Sign in to view upload activity"}), 401
+
+    try:
+        auth_response = supabase.auth.get_user(token)
+        auth_user = auth_response.user
+        if not auth_user:
+            return jsonify({"error": "Sign in to view upload activity"}), 401
+
+        cutoff = datetime.now(timezone.utc) - timedelta(days=370)
+        response = (
+            supabase.table("documents")
+            .select("id,title,source_date,source_url")
+            .eq("uploaded_by", auth_user.id)
+            .gte("source_date", cutoff.isoformat())
+            .order("source_date", desc=True)
+            .limit(1000)
+            .execute()
+        )
+
+        return jsonify({"uploads": response.data or []}), 200
+    except Exception as error:
+        print("UPLOAD ACTIVITY ERROR:", repr(error))
+        return jsonify({"error": "Unable to load upload activity"}), 500
 
 
 @documents_bp.route("/api/documents/upload", methods=["POST", "OPTIONS"])
@@ -70,7 +104,9 @@ def upload():
             # Append to list ONLY if successful
             processed_documents.append({
                 "filename": filename,
-                "document_id": upload_result.get("document_id")
+                "document_id": upload_result.get("document_id"),
+                "source_date": upload_result.get("source_date"),
+                "source_url": upload_result.get("file_url"),
             })
 
         except Exception as e:

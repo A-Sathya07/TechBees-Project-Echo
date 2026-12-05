@@ -5,17 +5,19 @@ from config import Config, supabase
 from routes.documents import documents_bp
 from routes.chat import chat_bp
 from routes.auth import auth_bp
+from routes.workspace import workspace_bp
 
 app = Flask(__name__)
 app.config.from_object(Config)
 
 CORS(app, resources={r"/api/*": {"origins": "*"}}, 
      allow_headers=["Content-Type", "user_id", "Authorization"], 
-     methods=["GET", "POST", "OPTIONS", "PUT", "DELETE"])
+     methods=["GET", "POST", "OPTIONS", "PUT", "PATCH", "DELETE"])
 
 
 app.register_blueprint(documents_bp)
 app.register_blueprint(chat_bp)
 app.register_blueprint(auth_bp)
+app.register_blueprint(workspace_bp)
 if __name__ == "__main__":
     app.run(debug=True, port=5000,use_reloader=False)

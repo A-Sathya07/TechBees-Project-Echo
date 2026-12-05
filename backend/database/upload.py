@@ -1,7 +1,7 @@
 from config import supabase
 import time
 import json
-from datetime import datetime
+from datetime import datetime, timezone
 
 def upload_document(file_bytes, user_id, filename, content_type, extracted_text):
     try:
@@ -28,6 +28,7 @@ def upload_document(file_bytes, user_id, filename, content_type, extracted_text)
         # FIX: Change "documents" to "Documents" here as well
         file_url = supabase.storage.from_("Documents").get_public_url(storage_path)
 
+        source_date = datetime.now(timezone.utc).isoformat()
         document_record = {
             "tenant_id": tenant_id,
             "uploaded_by": user_id, 
@@ -35,7 +36,7 @@ def upload_document(file_bytes, user_id, filename, content_type, extracted_text)
             "external_id": f"echo-{unique_id}",
             "title": filename,
             "content": extracted_text, 
-            "source_date": datetime.utcnow().isoformat(),
+            "source_date": source_date,
             "source_url": file_url,
             "metadata": json.dumps({"category": "upload", "department": "General"}) 
         }
@@ -47,7 +48,8 @@ def upload_document(file_bytes, user_id, filename, content_type, extracted_text)
             "message": "File uploaded and saved to DB successfully",
             "storage_path": storage_path,
             "file_url": file_url,
-            "document_id": db_response.data[0]["id"] if db_response.data else None
+            "document_id": db_response.data[0]["id"] if db_response.data else None,
+            "source_date": source_date,
         }
 
     except Exception as e:

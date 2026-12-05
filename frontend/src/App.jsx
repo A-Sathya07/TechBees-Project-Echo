@@ -497,19 +497,54 @@ function App() {
     });
     setDraggedWidget(null);
   };
+
   const handleUploadSelection = (files) => {
-    const nextFiles = Array.from(files || []).map((file) => ({ name: file.name, size: file.size, sizeLabel: formatFileSize(file.size) }));
-    setStagedFiles((current) => current.concat(nextFiles));
+    const fileArray = Array.from(files);
+    const newFiles = fileArray.map((file) => ({ 
+      file, 
+      name: file.name, 
+      sizeLabel: formatFileSize(file.size) 
+    }));
+    setStagedFiles((current) => current.concat(newFiles));
   };
-  const submitUpload = () => {
+
+    const submitUpload = async () => {
     if (!stagedFiles.length) {
-      setToast('Choose one or more files to upload');
+      setToast('Choose a file to upload');
       return;
     }
-    setUploadedFiles((current) => current.concat(stagedFiles));
-    setToast(stagedFiles.length === 1 ? 'File uploaded' : stagedFiles.length + ' files uploaded');
-    setStagedFiles([]);
-    setModal(null);
+
+    const formData = new FormData();
+    // Send ONLY the first file under the key 'file'
+    formData.append('files', stagedFiles[0].file); 
+
+    try {
+      const response = await fetch('http://127.0.0.1:5000/api/documents/upload', {
+        method: 'POST',
+        body: formData,
+        headers: {
+          'user_id': sessionStorage.getItem('user_id') // Include user_id in the request
+        }
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        // Reject: Show backend error
+        setToast(data.error || 'Upload failed'); 
+        return;
+      }
+
+      // Success: Add to UI and close modal
+      setUploadedFiles((current) => current.concat({ name: stagedFiles[0].name, sizeLabel: stagedFiles[0].sizeLabel }));
+      setToast('File uploaded successfully');
+      setStagedFiles([]);
+      setModal(null); 
+
+    } catch (error) {
+      console.error("Upload error:", error);
+      setToast('Network error. Is the backend running?');
+    }
   };
   const submitSearch = (event) => {
     event?.preventDefault();

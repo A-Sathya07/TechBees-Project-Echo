@@ -1,46 +1,61 @@
 from config import supabase
+import time
+import json
+from datetime import datetime
 
+def upload_document(file_bytes, user_id, filename, content_type, extracted_text):
+    try:
+        # --- 1. Cross-check if user exists ---
+        if not user_id:
+            return {"status": "error", "message": "User ID is required"}
 
-def upload_document(file_bytes, company_folder, filename, content_type):
+        user_check = supabase.table("users").select("id, tenant_id").eq("id", user_id).execute()
+        
+        if not user_check.data:
+            return {"status": "error", "message": "Unauthorized: User does not exist"}
 
-    company_folder = str(company_folder).strip().lower()
+        # Extract tenant_id from the verified user
+        tenant_id = user_check.data[0]["tenant_id"]
 
-    if company_folder.startswith("company_company_"):
-        company_folder = company_folder.replace(
-            "company_company_",
-            "company_",
-            1
+        # --- 2. Upload to Supabase Storage ---
+        unique_id = int(time.time())
+        # No safe_user folder, just straight to the unique file name
+        storage_path = f"documents/{unique_id}_{filename}" 
+
+        supabase.storage.from_("documents").upload(
+            path=storage_path,
+            file=file_bytes,
+            file_options={"content-type": content_type}
         )
+        
+        file_url = supabase.storage.from_("documents").get_public_url(storage_path)
 
-    if company_folder in {"a", "b", "c"}:
-        company_folder = f"company_{company_folder}"
+        # --- 3. Insert Metadata into the SQL Database ---
+        document_record = {
+            "tenant_id": tenant_id,
+            "uploaded_by": user_id, 
+            "source_type": "pdf",
+            "external_id": f"echo-{unique_id}",
+            "title": filename,
+            "content": extracted_text, 
+            "source_date": datetime.utcnow().isoformat(),
+            "source_url": file_url,
+            "metadata": json.dumps({"category": "upload", "department": "General"}) 
+        }
 
-    if company_folder not in {
-        "company_a",
-        "company_b",
-        "company_c"
-    }:
-        raise ValueError(f"Invalid company folder: {company_folder}")
+        db_response = supabase.table("documents").insert(document_record).execute()
+        
+        return {
+            "status": "success",
+            "message": "File uploaded and saved to DB successfully",
+            "storage_path": storage_path,
+            "file_url": file_url,
+            "document_id": db_response.data[0]["id"] if db_response.data else None
+        }
 
-    storage_path = f"{company_folder}/{filename}"
-
-    print("========== STORAGE UPLOAD ==========")
-    print("Company folder:", company_folder)
-    print("Storage path:", storage_path)
-    print("====================================")
-
-    result = (
-        supabase
-        .storage
-        .from_("Documents")
-        .upload(
-            storage_path,
-            file_bytes,
-            {
-                "content-type": content_type,
-                "upsert": False
-            }
-        )
-    )
-
-    return result
+    except Exception as e:
+        print("SUPABASE UPLOAD ERROR:", repr(e))
+        return {
+            "status": "error",
+            "message": str(e)
+        }

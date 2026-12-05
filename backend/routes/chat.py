@@ -7,39 +7,12 @@ from rag.embeddings import embed_query
 from rag.retriever import search_chunks
 from rag.generator import generate_answer
 
-from security.output import scan_output
-
 
 chat_bp = Blueprint("chat", __name__)
 
 
 @chat_bp.route("/api/chat", methods=["POST"])
 def chat():
-
-    # -----------------------------------
-    # 1. CHECK AUTH TOKEN
-    # -----------------------------------
-
-    auth_header = request.headers.get("Authorization")
-
-    if not auth_header or not auth_header.startswith("Bearer "):
-        return jsonify({
-            "error": "User not authenticated"
-        }), 401
-
-    access_token = auth_header.split(" ", 1)[1]
-
-    try:
-        auth_user = supabase.auth.get_user(access_token)
-        authenticated_user_id = auth_user.user.id
-
-    except Exception as e:
-        print("AUTH ERROR:", repr(e))
-
-        return jsonify({
-            "error": "Invalid or expired token"
-        }), 401
-
 
     # -----------------------------------
     # 2. GET QUESTION

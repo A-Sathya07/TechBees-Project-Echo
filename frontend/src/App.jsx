@@ -2315,13 +2315,9 @@ function App() {
   const [selectedDate, setSelectedDate] = useState("");
   const [searchText, setSearchText] = useState("");
   const [aiOpen, setAiOpen] = useState(false);
-<<<<<<< HEAD
-=======
   const [aiAnswer, setAiAnswer] = useState("");
   const [aiSources, setAiSources] = useState([]);
   const [aiLoading, setAiLoading] = useState(false);
-  const [completedTasks, setCompletedTasks] = useState({ sso: true });
->>>>>>> b3cd5e40c339322c341e88bf0b64ad69fc4c411e
   const [stagedFiles, setStagedFiles] = useState([]);
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [uploadActivity, setUploadActivity] = useState([]);

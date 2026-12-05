@@ -3,13 +3,18 @@ from config import supabase
 from database.queries import get_user_by_id
 
 auth_bp = Blueprint("auth", __name__)
-@auth_bp.route("/login", methods=["POST"])
+@auth_bp.route("/api/auth/login", methods=["POST","OPTIONS"])
+@auth_bp.route("/login", methods=["POST", "OPTIONS"])
 def login():
+  
+    if request.method == "OPTIONS":
+        return jsonify({"status": "ok"}), 200
+        
+  
     data = request.get_json() or {}
 
     email = data.get("email", "").strip()
     password = data.get("password", "")
-    selected_role = data.get("role", "").strip().lower()
 
     if not email or not password:
         return jsonify({"error": "Email and password are required"}), 400
@@ -24,27 +29,21 @@ def login():
             return jsonify({"error": "Login failed"}), 401
 
         access_token = result.session.access_token
-        user_id = result.user.id
+        user_id = supabase.table("users").select("id").eq("email", email).execute().data[0]["id"]
 
         user = get_user_by_id(user_id)
 
         if not user:
             return jsonify({"error": "User profile not found"}), 404
 
-        actual_role = str(user.get("role", "")).lower()
-
-        if selected_role != actual_role:
-            return jsonify({"error": "Invalid role for this account"}), 403
+        session["user_id"] = user_id
 
         return jsonify({
             "message": "Login successful",
             "access_token": access_token,
             "user": {
-                "id": user["id"],
-                "email": user["email"],
-                "role": user["role"],
-                "company": user["company"],
-                "tenant_id": user["tenant_id"]
+                "id": result.user.id,
+                "email": result.user.email
             }
         }), 200
 

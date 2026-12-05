@@ -4,19 +4,18 @@ from flask_cors import CORS
 from config import Config, supabase
 from routes.documents import documents_bp
 from routes.chat import chat_bp
+from routes.auth import auth_bp
 
 app = Flask(__name__)
-
 app.config.from_object(Config)
 
-CORS(
-    app,
-    supports_credentials=True,
-    origins=["http://localhost:5173"]
-)
+CORS(app, resources={r"/api/*": {"origins": "*"}}, 
+     allow_headers=["Content-Type", "user_id", "Authorization"], 
+     methods=["GET", "POST", "OPTIONS", "PUT", "DELETE"])
 
 
 app.register_blueprint(documents_bp)
 app.register_blueprint(chat_bp)
+app.register_blueprint(auth_bp)
 if __name__ == "__main__":
     app.run(debug=True, port=5000)

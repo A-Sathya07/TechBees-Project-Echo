@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Bell, Check, ChevronDown, ChevronLeft, ChevronRight,
   Ellipsis, FileText, Inbox, MessageCircle, Plus, Search, Sparkles, Trash2,
@@ -7,6 +7,7 @@ import {
 import gripDots from './assets/grip-dots.svg';
 import knowledgeGripDots from './assets/knowledge-grip-dots.svg';
 import githubConnected from './assets/github-connected.svg';
+import { apiBaseUrl, supabase } from './supabase';
 
 const INITIAL_ROWS = [
   { id: 'row-one', items: ['notifications', 'tasks'] },
@@ -720,22 +721,99 @@ function Modal({ title, eyebrow, onClose, children, wide = false }) {
   );
 }
 
-function LoginPage({ onLogin }) {
+function LoginPage({ onLogin, onCreateAccount, onGoogleLogin, supabaseReady }) {
+  const [mode, setMode] = useState('signin');
+  const [identity, setIdentity] = useState('');
+  const [name, setName] = useState('');
+  const [username, setUsername] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
-  const submit = (event) => {
+  const [notice, setNotice] = useState('');
+  const [pending, setPending] = useState(false);
+  const isCreatingAccount = mode === 'create';
+
+  const changeMode = (nextMode) => {
+    setMode(nextMode);
+    setError('');
+    setNotice('');
+  };
+
+  const submitSignIn = async (event) => {
     event.preventDefault();
-    if (!email.trim() || !password) {
-      setError('Enter your work email and password to continue.');
+    setError('');
+    setNotice('');
+    setPending(true);
+    try {
+      await onLogin(identity.trim(), password);
+    } catch (loginError) {
+      setError(loginError.message || 'Email/username or password is incorrect.');
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const submitCreateAccount = async (event) => {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    if (!/^[a-zA-Z0-9_]{3,30}$/.test(username.trim())) {
+      setError('Choose a username with 3–30 letters, numbers, or underscores.');
       return;
     }
-    onLogin(email.trim());
+    if (password.length < 8) {
+      setError('Use a password with at least 8 characters.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('The passwords do not match.');
+      return;
+    }
+
+    setPending(true);
+    try {
+      const confirmationRequired = await onCreateAccount({
+        name: name.trim(),
+        username: username.trim().toLowerCase(),
+        email: email.trim().toLowerCase(),
+        password,
+      });
+      setIdentity(email.trim().toLowerCase());
+      setPassword('');
+      setConfirmPassword('');
+      changeMode('signin');
+      setNotice(confirmationRequired
+        ? 'Account created. Check your email to verify it, then sign in.'
+        : 'Account created. You can now sign in.');
+    } catch (signupError) {
+      const message = signupError.message || 'Unable to create your account. Please try again.';
+      setError(/duplicate|unique|username/i.test(message)
+        ? 'That username is already in use. Try another one.'
+        : message);
+    } finally {
+      setPending(false);
+    }
+  };
+
+  const continueWithGoogle = async () => {
+    setError('');
+    setNotice('');
+    setPending(true);
+    try {
+      await onGoogleLogin();
+    } catch (googleError) {
+      const message = googleError.message || '';
+      setError(/provider.*(not enabled|disabled)|unsupported provider/i.test(message)
+        ? 'Google sign-in is not enabled for this Supabase project yet.'
+        : message || 'Unable to start Google sign-in. Please try again.');
+      setPending(false);
+    }
   };
 
   return (
     <main className="login-screen">
-      <section aria-label="CAMO sign in" className="login-shell">
+      <section aria-label="CAMO account access" className="login-shell">
         <div className="login-intro">
           <div className="login-brand"><span className="login-logo">C</span><strong>CAMO</strong></div>
           <div className="login-intro-copy">
@@ -746,16 +824,44 @@ function LoginPage({ onLogin }) {
           <div className="login-intro-foot"><span className="login-status-dot" /> Your workspace, in context</div>
         </div>
         <div className="login-form-panel">
-          <div className="login-form-heading"><span>WELCOME BACK</span><h2>Sign in to CAMO</h2><p>Open your team dashboard and pick up where you left off.</p></div>
-          <form className="login-form" onSubmit={submit}>
-            <label>Work email<input autoComplete="username" onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" required type="email" value={email} /></label>
-            <label>Password<input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required type="password" value={password} /></label>
-            {error && <p className="login-error" role="alert">{error}</p>}
-            <button className="button button--primary login-submit" type="submit">Sign in <span aria-hidden="true">→</span></button>
-          </form>
-          <div className="login-divider"><span>or</span></div>
-          <button className="login-demo-button" onClick={() => onLogin('Ava Morgan')} type="button">Enter demo workspace</button>
-          <p className="login-prototype-note">Prototype sign-in · no account is connected</p>
+          <div className="login-form-heading">
+            <span>{isCreatingAccount ? 'GET STARTED' : 'WELCOME BACK'}</span>
+            <h2>{isCreatingAccount ? 'Create your account' : 'Sign in to CAMO'}</h2>
+            <p>{isCreatingAccount ? 'Start with a private workspace for your team.' : 'Open your team dashboard and pick up where you left off.'}</p>
+          </div>
+
+          {isCreatingAccount ? (
+            <form className="login-form" onSubmit={submitCreateAccount}>
+              <label>Full name<input autoComplete="name" onChange={(event) => setName(event.target.value)} placeholder="Your name" required value={name} /></label>
+              <label>Username<input autoCapitalize="none" autoComplete="username" onChange={(event) => setUsername(event.target.value)} placeholder="yourname" required value={username} /></label>
+              <label>Email address<input autoComplete="email" onChange={(event) => setEmail(event.target.value)} placeholder="you@company.com" required type="email" value={email} /></label>
+              <div className="login-form-pair">
+                <label>Password<input autoComplete="new-password" onChange={(event) => setPassword(event.target.value)} placeholder="At least 8 characters" required type="password" value={password} /></label>
+                <label>Confirm password<input autoComplete="new-password" onChange={(event) => setConfirmPassword(event.target.value)} placeholder="Repeat password" required type="password" value={confirmPassword} /></label>
+              </div>
+              {error && <p className="login-error" role="alert">{error}</p>}
+              {notice && <p className="login-notice" role="status">{notice}</p>}
+              {!supabaseReady && <p className="login-error" role="alert">Supabase configuration is missing in frontend/.env.local.</p>}
+              <button className="button button--primary login-submit" disabled={!supabaseReady || pending} type="submit">{pending ? 'Creating account…' : 'Create account'} <span aria-hidden="true">→</span></button>
+            </form>
+          ) : (
+            <form className="login-form" onSubmit={submitSignIn}>
+              <label>Email or username<input autoCapitalize="none" autoComplete="username" onChange={(event) => setIdentity(event.target.value)} placeholder="you@company.com or username" required value={identity} /></label>
+              <label>Password<input autoComplete="current-password" onChange={(event) => setPassword(event.target.value)} placeholder="Enter your password" required type="password" value={password} /></label>
+              {error && <p className="login-error" role="alert">{error}</p>}
+              {notice && <p className="login-notice" role="status">{notice}</p>}
+              {!supabaseReady && <p className="login-error" role="alert">Supabase configuration is missing in frontend/.env.local.</p>}
+              <button className="button button--primary login-submit" disabled={!supabaseReady || pending} type="submit">{pending ? 'Signing in…' : 'Login'} <span aria-hidden="true">→</span></button>
+            </form>
+          )}
+
+          <div className="login-divider"><span>or continue with</span></div>
+          <button className="login-google-button" disabled={!supabaseReady || pending} onClick={continueWithGoogle} type="button"><span aria-hidden="true">G</span> Google</button>
+          <p className="login-account-switch">
+            {isCreatingAccount ? 'Already have an account?' : 'New to CAMO?'}{' '}
+            <button onClick={() => changeMode(isCreatingAccount ? 'signin' : 'create')} type="button">{isCreatingAccount ? 'Sign in' : 'Create New User'}</button>
+          </p>
+          <p className="login-prototype-note">Secure sign-in powered by Supabase</p>
         </div>
       </section>
     </main>
@@ -769,8 +875,12 @@ function App() {
   const railWidth = expanded ? 232 : 88;
   const [windowWidth, setWindowWidth] = useState(typeof window === 'undefined' ? 1440 : window.innerWidth);
   const [activeNav, setActiveNav] = useState('Dashboard');
-  const [authenticated, setAuthenticated] = useState(false);
-  const [userName, setUserName] = useState('Ava Morgan');
+  const [session, setSession] = useState(null);
+  const [profile, setProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [authReady, setAuthReady] = useState(!supabase);
+  const signupInProgress = useRef(false);
   const [rows, setRows] = useState(INITIAL_ROWS);
   const [sizes, setSizes] = useState({});
   const [zooms, setZooms] = useState({});
@@ -786,6 +896,66 @@ function App() {
   const [stagedFiles, setStagedFiles] = useState([]);
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const [toast, setToast] = useState('');
+
+  useEffect(() => {
+    if (!supabase) {
+      setAuthReady(true);
+      return undefined;
+    }
+
+    let active = true;
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      if (!active || signupInProgress.current) return;
+      setSession(nextSession);
+      setProfile(null);
+      setProfileError('');
+      setAuthReady(true);
+    });
+
+    supabase.auth.getSession().then(({ data, error }) => {
+      if (!active) return;
+      if (error) setProfileError('Unable to restore your Supabase session.');
+      setSession(data.session);
+      setAuthReady(true);
+    }).catch(() => {
+      if (!active) return;
+      setProfileError('Unable to restore your Supabase session.');
+      setAuthReady(true);
+    });
+
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!session) {
+      setProfile(null);
+      setProfileLoading(false);
+      setProfileError('');
+      return undefined;
+    }
+
+    const controller = new AbortController();
+    setProfile(null);
+    setProfileError('');
+    setProfileLoading(true);
+    fetch(apiBaseUrl + '/auth/profile', {
+      headers: { Authorization: 'Bearer ' + session.access_token },
+      signal: controller.signal,
+    }).then(async (response) => {
+      const result = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(result.error || 'Unable to load your workspace profile.');
+      setProfile(result.user);
+    }).catch((error) => {
+      if (error.name !== 'AbortError') setProfileError(error.message || 'Unable to load your workspace profile.');
+    }).finally(() => {
+      if (!controller.signal.aborted) setProfileLoading(false);
+    });
+
+    return () => controller.abort();
+  }, [session]);
 
   useEffect(() => {
     const onResize = () => setWindowWidth(window.innerWidth);
@@ -899,17 +1069,72 @@ function App() {
   const visibleRows = pageModuleIds
     ? rows.map((row) => ({ ...row, items: row.items.filter((id) => pageModuleIds.includes(id)) })).filter((row) => row.items.length)
     : rows;
+  const userName = profile?.full_name
+    || session?.user?.user_metadata?.full_name
+    || session?.user?.user_metadata?.name
+    || session?.user?.email?.split('@')[0]
+    || 'Teammate';
   const pageCopy = PAGE_COPY[activeNav] || PAGE_COPY.Dashboard;
   const firstName = userName.split(/\s+/)[0] || 'there';
   const pageTitle = activeNav === 'Dashboard' ? pageCopy[0] + ', ' + firstName : pageCopy[0];
-  const handleLogin = (identity) => {
-    const rawName = identity.includes('@') ? identity.split('@')[0].replace(/[._-]+/g, ' ') : identity;
-    const formattedName = rawName.split(/\s+/).filter(Boolean).map((part) => part[0].toUpperCase() + part.slice(1)).join(' ');
-    setUserName(formattedName || 'Ava Morgan');
-    setAuthenticated(true);
+  const handleLogin = async (identity, password) => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    if (identity.includes('@')) {
+      const { error } = await supabase.auth.signInWithPassword({ email: identity.toLowerCase(), password });
+      if (error) throw new Error('Email/username or password is incorrect.');
+      return;
+    }
+
+    const response = await fetch(apiBaseUrl + '/auth/username-login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username: identity, password }),
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok || !result.session) {
+      throw new Error(result.error || 'Email/username or password is incorrect.');
+    }
+    const { error } = await supabase.auth.setSession(result.session);
+    if (error) throw new Error('Unable to start your CAMO session. Please try again.');
   };
-  const handleSignOut = () => {
-    setAuthenticated(false);
+  const handleCreateAccount = async ({ name, username, email, password }) => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    signupInProgress.current = true;
+    try {
+      const { data, error } = await supabase.auth.signUp({
+        email,
+        password,
+        options: {
+          data: {
+            full_name: name,
+            username,
+            organization_name: name + "'s workspace",
+          },
+          emailRedirectTo: window.location.origin,
+        },
+      });
+      if (error) throw error;
+      if (data.session) {
+        await supabase.auth.signOut({ scope: 'local' });
+        setSession(null);
+        setProfile(null);
+      }
+      return !data.session;
+    } finally {
+      signupInProgress.current = false;
+    }
+  };
+  const handleGoogleLogin = async () => {
+    if (!supabase) throw new Error('Supabase is not configured.');
+    const { error } = await supabase.auth.signInWithOAuth({
+      provider: 'google',
+      options: { redirectTo: window.location.origin },
+    });
+    if (error) throw error;
+  };
+  const handleSignOut = async () => {
+    if (supabase) await supabase.auth.signOut();
+    setProfile(null);
     setActiveNav('Dashboard');
   };
   const fixModuleLayout = () => {
@@ -943,7 +1168,25 @@ function App() {
     handleUploadSelection(event.dataTransfer.files);
   };
 
-  if (!authenticated) return <LoginPage onLogin={handleLogin} />;
+  if (!authReady) {
+    return <main className="auth-status-screen"><span className="login-logo">C</span><strong>Connecting to CAMO…</strong><p>Restoring your secure session.</p></main>;
+  }
+  if (!session) {
+    return <LoginPage onCreateAccount={handleCreateAccount} onGoogleLogin={handleGoogleLogin} onLogin={handleLogin} supabaseReady={Boolean(supabase)} />;
+  }
+  if (profileLoading || (!profile && !profileError)) {
+    return <main className="auth-status-screen"><span className="login-logo">C</span><strong>Opening your workspace…</strong><p>Loading your RAGSHIELD profile.</p></main>;
+  }
+  if (!profile) {
+    return (
+      <main className="auth-status-screen auth-status-screen--error">
+        <span className="login-logo">C</span>
+        <strong>We couldn’t open your workspace.</strong>
+        <p>{profileError || 'Your account does not have a RAGSHIELD workspace profile yet.'}</p>
+        <button className="button button--primary" onClick={handleSignOut} type="button">Back to sign in</button>
+      </main>
+    );
+  }
 
   return (
     <div className="echo-app" onClick={closeTransient} style={{ '--rail-width': railWidth + 'px' }}>

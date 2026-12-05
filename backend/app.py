@@ -1,3 +1,5 @@
+import os
+
 from flask import Flask
 from flask_cors import CORS
 
@@ -13,7 +15,14 @@ app.config.from_object(Config)
 CORS(
     app,
     supports_credentials=True,
-    origins=["http://localhost:5173"]
+    origins=[
+        origin.strip()
+        for origin in os.environ.get(
+            "FRONTEND_ORIGINS",
+            "http://localhost:5173"
+        ).split(",")
+        if origin.strip()
+    ]
 )
 
 app.register_blueprint(auth_bp)

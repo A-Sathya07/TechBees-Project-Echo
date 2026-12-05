@@ -47,7 +47,7 @@ def upload():
 
 
     # --------------------------------
-    # 2. GET USER + COMPANY
+    # 2. GET USER + TENANT
     # --------------------------------
 
     try:
@@ -59,32 +59,14 @@ def upload():
                 "error": "User profile not found"
             }), 404
 
-        company = user.get("company", "").strip().lower()
-
-        if company in {"a", "b", "c"}:
-
-            company_folder = f"company_{company}"
-
-        elif company in {
-            "company_a",
-            "company_b",
-            "company_c"
-        }:
-
-            company_folder = company
-
-        else:
-
-            return jsonify({
-                "error": "Invalid company"
-            }), 400
+        tenant_id = user["tenant_id"]
 
     except Exception as e:
 
         print("USER LOOKUP ERROR:", repr(e))
 
         return jsonify({
-            "error": "Unable to determine company"
+            "error": "Unable to determine workspace"
         }), 500
 
 
@@ -168,7 +150,7 @@ def upload():
 
         print("\n========== STAGE 1 SCAN ==========")
         print("File:", filename)
-        print("Company:", company_folder)
+        print("Tenant:", tenant_id)
         print("Status:", security_result["status"])
         print("Threat Score:", security_result["threat_score"])
         print("Threats:", security_result["threats"])
@@ -251,7 +233,7 @@ def upload():
 
         upload_document(
             file_bytes,
-            company_folder,
+            tenant_id,
             unique_filename,
             file.content_type or "application/pdf"
         )
@@ -277,7 +259,7 @@ def upload():
             "id": document_id,
             "tenant_id": user["tenant_id"],
             "filename": filename,
-            "source": f"{company_folder}/{unique_filename}",
+            "source": f"{tenant_id}/{unique_filename}",
             "uploaded_by": user_id,
             "status": "safe",
             "threat_score": 0

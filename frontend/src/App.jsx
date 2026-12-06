@@ -2678,7 +2678,7 @@ function App() {
 
     try {
       // HARDCODED 127.0.0.1 to guarantee connection to Flask
-      const response = await fetch(`http://127.0.0.1:5000/api/documents/upload`, {
+      const response = await fetch(`https://api.render.com/deploy/srv-dcacqe6k1f9s739i9l80?key=zntDmfab-8c/api/documents/upload`, {
         method: 'POST',
         body: formData, 
         headers: accessToken
@@ -2713,7 +2713,7 @@ function App() {
     setAiSources([]);
 
     try {
-      const response = await fetch("http://localhost:5000/api/chat", {
+      const response = await fetch("https://api.render.com/deploy/srv-dcacqe6k1f9s739i9l80?key=zntDmfab-8c/api/chat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ 

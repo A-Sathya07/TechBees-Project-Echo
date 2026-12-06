@@ -13,4 +13,4 @@ export const supabase = supabaseUrl && supabasePublishableKey
     })
   : null;
 
-export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'http://127.0.0.1:5000').replace(/\/$/, '');
+export const apiBaseUrl = (import.meta.env.VITE_API_BASE_URL || 'https://api.render.com/deploy/srv-dcacqe6k1f9s739i9l80?key=zntDmfab-8c').replace(/\/$/, '');

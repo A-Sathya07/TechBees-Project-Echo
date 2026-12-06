@@ -7,7 +7,17 @@ from routes.chat import chat_bp
 from routes.auth import auth_bp
 from routes.workspace import workspace_bp
 
+const cors = require("cors");
 app = Flask(__name__)
+
+app.use(cors({
+  origin: [
+    "http://localhost:5173",
+    "https://techbees-project-echo-01.vercel.app"
+  ],
+  credentials: true
+}));
+
 app.config.from_object(Config)
 
 CORS(app, resources={r"/api/*": {"origins": "*"}}, 

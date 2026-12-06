@@ -5,3 +5,6 @@ supabase
 sentence-transformers
 PyMuPDF
 adaption
+flask
+gunicorn
+

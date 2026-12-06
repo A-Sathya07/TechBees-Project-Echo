@@ -2666,7 +2666,7 @@ function App() {
     setStagedFiles((current) => current.concat(newFiles));
   };
 
-    const submitUpload = async () => {
+  const submitUpload = async () => {
     if (!stagedFiles.length) return;
 
     const formData = new FormData();
@@ -2677,7 +2677,8 @@ function App() {
     const accessToken = sessionStorage.getItem("access_token");
 
     try {
-      const response = await fetch(`${apiBaseUrl}/api/documents/upload`, {
+      // HARDCODED 127.0.0.1 to guarantee connection to Flask
+      const response = await fetch(`http://127.0.0.1:5000/api/documents/upload`, {
         method: 'POST',
         body: formData, 
         headers: accessToken
@@ -2687,31 +2688,16 @@ function App() {
 
       const data = await response.json();
 
+
       if (!response.ok) {
         setToast(data.error || 'Upload failed'); 
         return;
+      }else{
+        setToast('Upload successful');
       }
-
-      setUploadedFiles((current) =>
-        current.concat(
-          stagedFiles.map(({ name, sizeLabel }) => ({ name, sizeLabel })),
-        ),
-      );
-      const newUploads = (data.documents || []).map((document, index) => ({
-        id: document.document_id || `upload-${Date.now()}-${index}`,
-        name: document.filename,
-        uploadedAt: document.source_date || new Date().toISOString(),
-        sourceUrl: document.source_url || "",
-      }));
-      setUploadActivity((current) => [...newUploads, ...current]);
-      setActivityReload((current) => current + 1);
-      setToast('File uploaded successfully');
-      setStagedFiles([]);
-      setModal(null); 
-
     } catch (error) {
-      console.error("Upload error:", error);
-      setToast('Network error.');
+      console.error('Upload error:', error);
+      setToast('Network error. Is the Flask backend running?');
     }
   };
     const submitSearch = async (event) => {
